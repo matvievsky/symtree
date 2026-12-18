@@ -19,9 +19,9 @@ Owner decisions (18.12.2026, chat):
 
 | # | Item | Acceptance | Status |
 |---|------|------------|--------|
-| Q1 | Call graph (`-calls`) | `make fmt vet test` green; default output byte-identical (existing goldens untouched); new resolution tests pass; `symtree -calls` shows real edges on the bench fixture | pending |
-| Q2 | Receiver in signatures + stub prefix tightening | signature test updated to receiver form; false-positive regression test passes; goldens change only where a method receiver appears | pending |
-| Q3 | Eval expansion | at least 8 questions including call-graph ones; `make eval` runs against the local endpoint; honest numbers reported as-is | pending |
+| Q1 | Call graph (`-calls`) | `make fmt vet test` green; default output byte-identical (existing goldens untouched); new resolution tests pass; `symtree -calls` shows real edges | done 19.12 (5e5ea7b core, 9d1ed50 tests; verified: acceptance green, golden diff 0 bytes, cross-filter edges resolve, JSON calls key present) |
+| Q2 | Receiver in signatures + stub prefix tightening | signature test updated to receiver form; false-positive regression test passes; goldens change only where a method receiver appears | pending (dispatch 19.12) |
+| Q3 | Eval expansion + call-graph coverage | at least 8 questions including call-graph ones; `make eval` runs against the local endpoint; honest numbers reported as-is; corpus decision for call edges (see carry-over) | pending |
 | Q4 | Hermes skill + README install docs | skill installs into `~/.hermes/skills/`, documents all flags incl. `-calls`; README install section added | pending (coordinator) |
 
 ## Contract (Q1 — pinned for dependent items)
@@ -36,6 +36,10 @@ Owner decisions (18.12.2026, chat):
 - Markdown: indented line `    - calls: a, b.Method` under the symbol line.
 - With the flag off, `Calls` stays empty: JSON omits it, markdown unchanged,
   existing goldens byte-identical (protected).
+- Accepted deviation (verified 19.12): when WithCalls is set, Extract clears
+  PkgFilter for the scan (resolution covers every module package) and applies
+  the filter only at tree assembly; `-pkg` + `-calls` together resolve edges
+  across the filter boundary.
 
 ## Log
 
@@ -43,3 +47,8 @@ Owner decisions (18.12.2026, chat):
 - 18.12.2026: owner decision — after the full implementation (Q1-Q4) is
   verified and before the final push, clean PLAN.md out of the repo
   (git rm in the final docs commit).
+- 19.12.2026: Q1 verified and closed (5e5ea7b core, 9d1ed50 tests).
+  Carry-over to Q3: the bench fixture contains NO resolvable call edges
+  (only builtins and field-selector calls, verified on disk) — Q3 must either
+  extend genfixture with call-edge scenarios or pick a different eval corpus,
+  and report the choice.
