@@ -6,11 +6,19 @@
 //
 //	raw     — every scanned source file concatenated with file headers
 //	          (what an agent gets when it reads the files directly)
-//	symtree — the symtree markdown tree for the same directory
+//	symtree — the symtree markdown tree for the same directory, extracted
+//	          with WithCalls=true so call-graph edges are rendered
 //
 // Then it asks a fixed set of code questions through an OpenAI-compatible
 // chat completions endpoint under both contexts and reports prompt token
 // counts, answer correctness, and the context-size reduction.
+//
+// The default codebase is the dedicated eval corpus at eval/testdata/corpus.
+// The benchmark fixture (bench/testdata/fixture) contains no resolvable call
+// edges, so it cannot exercise the call-graph questions; the corpus is a
+// small hand-written module with deliberate same-package, cross-package and
+// method call edges plus deliberate non-edges (builtins, stdlib calls,
+// field-selector calls).
 //
 // Connection settings are read from a .env file (see .env.example); real
 // environment variables take precedence over the file:
@@ -21,7 +29,7 @@
 //
 // Usage:
 //
-//	symtree-eval [-env .env] [-dir bench/testdata/fixture]
+//	symtree-eval [-env .env] [-dir eval/testdata/corpus]
 package main
 
 import (
@@ -40,40 +48,84 @@ import (
 )
 
 type question struct {
+	// label is a short category name printed in the scorecard.
+	label  string
 	prompt string
 	// expect holds case-insensitive regular expressions; the answer is
 	// correct only if every one of them matches.
 	expect []*regexp.Regexp
 }
 
-// questions are fixed code questions about the fixture codebase. Keep them
-// in sync with bench/genfixture (the hand-written special packages).
+// questions are fixed code questions about the dedicated eval corpus at
+// eval/testdata/corpus. The corpus is a small hand-written module with
+// deliberate same-package, cross-package and method call edges, plus
+// deliberate non-edges (builtins, stdlib calls, field-selector calls) and
+// one stub, so every question has a deterministic expected answer that is
+// verifiable against the symtree output. Call-graph answers are checked for
+// the expected edge tokens (pkg.Func / Type.Method) in the model answer.
 var questions = []question{
 	{
-		prompt: "Which function in package util panics when called with an empty slice? Answer with the function name only.",
-		expect: []*regexp.Regexp{regexp.MustCompile(`(?i)\bCrashOnEmpty\b`)},
+		label:  "lookup",
+		prompt: "Which function in package alpha constructs and returns a *Runner? Answer with the function name only.",
+		expect: []*regexp.Regexp{regexp.MustCompile(`(?i)\bNewRunner\b`)},
 	},
 	{
-		prompt: "What is the exact signature of NewRegistry in package registry? Reply with only the signature.",
+		label:  "signature",
+		prompt: "What is the exact signature of the Run method of type Runner in package alpha, including the receiver? Reply with only the signature.",
 		expect: []*regexp.Regexp{
-			regexp.MustCompile(`NewRegistry\(opts Options, workers int\)`),
-			regexp.MustCompile(`\(\*Registry, error\)`),
+			regexp.MustCompile(`func\s*\(r\s+\*Runner\)\s+Run\s*\(items\s+\[\]string\)\s+int`),
 		},
 	},
 	{
-		prompt: "Which two functions in package compat are declared without a body? List both names.",
+		label:  "forward",
+		prompt: "What does the function Start in package alpha call? Reply with the call edges in package-qualified form (pkg.Func or Type.Method), exactly as listed under Start.",
+		expect: []*regexp.Regexp{regexp.MustCompile(`alpha\.NewRunner`)},
+	},
+	{
+		label:  "forward-method",
+		prompt: "What does the Run method of type Job in package beta call? Reply with the call edges in package-qualified form (pkg.Func or Type.Method), exactly as listed under it.",
 		expect: []*regexp.Regexp{
-			regexp.MustCompile(`(?i)\bLegacySync\b`),
-			regexp.MustCompile(`(?i)\bLegacyFlush\b`),
+			regexp.MustCompile(`Job\.trim`),
+			regexp.MustCompile(`alpha\.Normalize`),
 		},
 	},
 	{
-		prompt: "Which methods must a type implement to satisfy the Store interface in package store? List the method names only, ignoring embedded interfaces.",
+		label:  "reverse",
+		prompt: "Which symbol calls Job.Run? Read the calls lines and reply with the caller's name only.",
+		expect: []*regexp.Regexp{regexp.MustCompile(`(?i)\bDispatch\b`)},
+	},
+	{
+		label:  "cross-package",
+		prompt: "Package beta imports one package from the evalcorpus module and calls one of its functions. Name the imported package and the called function of that package.",
 		expect: []*regexp.Regexp{
-			regexp.MustCompile(`(?i)\bGet\b`),
-			regexp.MustCompile(`(?i)\bPut\b`),
-			regexp.MustCompile(`(?i)\bDelete\b`),
-			regexp.MustCompile(`(?i)\bWatch\b`),
+			regexp.MustCompile(`(?i)\balpha\b`),
+			regexp.MustCompile(`(?i)\bNormalize\b`),
+		},
+	},
+	{
+		label:  "stub",
+		prompt: "Which function in package alpha is marked as a stub in the tree? Name the function and the stub marker shown.",
+		expect: []*regexp.Regexp{
+			regexp.MustCompile(`(?i)\bReset\b`),
+			regexp.MustCompile(`(?i)not[- ]?implemented`),
+		},
+	},
+	{
+		label:  "absence-builtin",
+		prompt: "The Run method of Runner calls the builtins make and len. Are make or len listed as call edges under Run in the tree? Answer with one word: Yes or No.",
+		expect: []*regexp.Regexp{regexp.MustCompile(`(?i)\b(no|none)\b`)},
+	},
+	{
+		label:  "absence-external",
+		prompt: "The function Normalize calls the stdlib strings.Split, and the Run method of Runner calls the field-selector method r.mu.Lock(). Are strings.Split or mu.Lock listed as call edges in the tree? Answer with one word: Yes or No.",
+		expect: []*regexp.Regexp{regexp.MustCompile(`(?i)\b(no|none)\b`)},
+	},
+	{
+		label:  "location",
+		prompt: "In which file and at which line is the struct type Runner declared in package alpha? Reply with file:line.",
+		expect: []*regexp.Regexp{
+			regexp.MustCompile(`alpha/alpha\.go`),
+			regexp.MustCompile(`\b22\b`),
 		},
 	},
 }
@@ -149,9 +201,11 @@ func rawContext(dir string) (string, int, error) {
 	return b.String(), bytes, nil
 }
 
-// symtreeContext renders the symtree markdown tree for dir.
+// symtreeContext renders the symtree markdown tree for dir with call-graph
+// resolution enabled, so the tree contains the calls: lines the questions
+// ask about.
 func symtreeContext(dir string) (string, int, error) {
-	tree, err := symtree.Extract(dir, symtree.Options{})
+	tree, err := symtree.Extract(dir, symtree.Options{WithCalls: true})
 	if err != nil {
 		return "", 0, err
 	}
@@ -254,7 +308,7 @@ func ask(e env, client *http.Client, context string, q question) (result, error)
 
 func main() {
 	envPath := flag.String("env", ".env", "path to .env file with LLM connection settings")
-	dir := flag.String("dir", "bench/testdata/fixture", "codebase directory to evaluate")
+	dir := flag.String("dir", "eval/testdata/corpus", "codebase directory to evaluate")
 	timeout := flag.Duration("timeout", 120*time.Second, "per-request timeout")
 	flag.Parse()
 
@@ -311,8 +365,8 @@ func main() {
 			if !r.correct {
 				mark = "MISS"
 			}
-			fmt.Printf("Q%d %s prompt=%d completion=%d %.1fs | %s\n",
-				i+1, mark, r.promptTokens, r.completionTok,
+			fmt.Printf("Q%d %-16s %s prompt=%d completion=%d %.1fs | %s\n",
+				i+1, q.label, mark, r.promptTokens, r.completionTok,
 				r.latency.Seconds(), firstLine(r.answer))
 		}
 		fmt.Println()

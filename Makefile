@@ -9,6 +9,7 @@ BIN     := bin
 PKG     := ./...
 BENCH   := ./bench
 FIXTURE := bench/testdata/fixture
+CORPUS  := eval/testdata/corpus
 
 .PHONY: all build test bench bench-fast hooks fixture eval fmt vet clean
 
@@ -35,9 +36,11 @@ bench: fixture
 bench-fast: fixture
 	$(GO) test -run 'TestSymbolCoverage' -bench 'BenchmarkExtract|BenchmarkCompression' -benchtime 100ms -benchmem $(BENCH)
 
-## eval: LLM context-effectiveness eval (needs .env; see .env.example)
+## eval: LLM context-effectiveness eval (needs .env; see .env.example).
+## Runs against the dedicated call-graph corpus; the bench fixture has no
+## resolvable call edges.
 eval:
-	$(GO) run ./cmd/symtree-eval -env .env -dir $(FIXTURE)
+	$(GO) run ./cmd/symtree-eval -env .env -dir $(CORPUS)
 
 ## hooks: install git pre-commit/pre-push hooks that run the benchmarks
 hooks:
