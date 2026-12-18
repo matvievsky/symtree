@@ -40,3 +40,6 @@ Owner decisions (18.12.2026, chat):
 ## Log
 
 - 18.12.2026: plan recorded; Q1 dispatched.
+- 18.12.2026: owner decision — after the full implementation (Q1-Q4) is
+  verified and before the final push, clean PLAN.md out of the repo
+  (git rm in the final docs commit).
