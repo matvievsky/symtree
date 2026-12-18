@@ -27,6 +27,7 @@ type Symbol struct {
 	Name      string   `json:"name"`
 	Exported  bool     `json:"exported"`
 	Signature string   `json:"signature"`
+	Calls     []string `json:"calls,omitempty"`
 	File      string   `json:"file"`
 	Line      int      `json:"line"`
 	Tags      []string `json:"tags,omitempty"`
@@ -43,6 +44,11 @@ type Options struct {
 	// package's repo-relative directory path. An empty filter matches
 	// everything (matching the original tool's -pkg flag).
 	PkgFilter string
+	// WithCalls resolves statically derivable outgoing call edges for
+	// func/method symbols (the -calls flag). Off by default. When set,
+	// call resolution covers every scanned package of the module;
+	// PkgFilter only narrows the rendered output.
+	WithCalls bool
 }
 
 // Warning is a non-fatal per-file problem (e.g. a parse error). Extraction
@@ -179,7 +185,15 @@ func Extract(dir string, opts Options) (*Tree, error) {
 	if err != nil {
 		return nil, err
 	}
-	sources, scanWarnings, err := Scan(abs, opts)
+	scanOpts := opts
+	var rec *callRecorder
+	if opts.WithCalls {
+		// Call resolution uses every package of the module; the package
+		// filter only narrows the rendered output.
+		scanOpts.PkgFilter = ""
+		rec = newCallRecorder(readModulePath(abs))
+	}
+	sources, scanWarnings, err := Scan(abs, scanOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -196,6 +210,9 @@ func Extract(dir string, opts Options) (*Tree, error) {
 			tree.Warnings = append(tree.Warnings, Warning{File: src.Path, Err: perr})
 			continue
 		}
+		if rec != nil {
+			rec.recordFile(f, src.Pkg)
+		}
 		tags := buildTags(f)
 		unsupported := strings.HasSuffix(src.Path, "_unsupported.go") || strings.HasSuffix(src.Path, "_stub.go")
 		syms := collect(fset, f, src.Pkg, src.Rel, tags, unsupported)
@@ -209,7 +226,13 @@ func Extract(dir string, opts Options) (*Tree, error) {
 	}
 	sort.Strings(pkgs)
 	for _, p := range pkgs {
+		if !pkgMatches(opts.PkgFilter, p) {
+			continue
+		}
 		tree.Packages = append(tree.Packages, Package{Path: p, Symbols: byPkg[p]})
+	}
+	if rec != nil {
+		rec.resolve(tree)
 	}
 	return tree, nil
 }

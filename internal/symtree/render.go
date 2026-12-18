@@ -61,6 +61,9 @@ func printSym(w io.Writer, s Symbol) {
 		line += " · **STUB:" + s.Stub + "**"
 	}
 	fmt.Fprintln(w, line)
+	if len(s.Calls) > 0 {
+		fmt.Fprintln(w, "    - calls: "+strings.Join(s.Calls, ", "))
+	}
 	for _, m := range s.Members {
 		fmt.Fprintln(w, "    - "+m)
 	}
