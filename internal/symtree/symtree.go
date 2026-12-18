@@ -365,9 +365,30 @@ func funcSig(fset *token.FileSet, d *ast.FuncDecl) string {
 	full := nodeString(fset, d.Type) // "func(params) (results)"
 	rest := strings.TrimSpace(strings.TrimPrefix(full, "func"))
 	if d.Recv != nil {
-		return collapse("func " + nodeString(fset, d.Recv) + " " + d.Name.Name + rest)
+		return collapse("func " + recvString(fset, d.Recv) + " " + d.Name.Name + rest)
 	}
 	return collapse("func " + d.Name.Name + rest)
+}
+
+// recvString renders a method receiver exactly as written in source:
+// "(p Point)", "(s *Store)", or "(*Store)" for an unnamed receiver.
+// go/printer renders a bare *ast.FieldList as empty, so the receiver is
+// assembled field by field.
+func recvString(fset *token.FileSet, recv *ast.FieldList) string {
+	var parts []string
+	for _, f := range recv.List {
+		typ := nodeString(fset, f.Type)
+		if len(f.Names) == 0 {
+			parts = append(parts, typ)
+			continue
+		}
+		names := make([]string, len(f.Names))
+		for i, n := range f.Names {
+			names[i] = n.Name
+		}
+		parts = append(parts, strings.Join(names, ", ")+" "+typ)
+	}
+	return "(" + strings.Join(parts, ", ") + ")"
 }
 
 func nodeString(fset *token.FileSet, n ast.Node) string {

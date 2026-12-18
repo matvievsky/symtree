@@ -107,11 +107,8 @@ func helper() {}
 	}
 
 	norm := findSym(t, tree, "demo", "Norm")
-	// NOTE: the receiver is absent from method signatures. This matches the
-	// original tool byte-for-byte: go/printer renders a bare *ast.FieldList
-	// as empty, so funcSig yields "func Norm() float64". Preserved for
-	// backward compatibility of the output contract.
-	if norm.Kind != "method" || norm.Signature != "func Norm() float64" {
+	// Receiver-inclusive signatures are the owner-approved contract (18.12).
+	if norm.Kind != "method" || norm.Signature != "func (p Point) Norm() float64" {
 		t.Errorf("Norm: kind=%q sig=%q", norm.Kind, norm.Signature)
 	}
 
