@@ -146,7 +146,10 @@ func TestStubMarkers(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "stubs/stubs.go", `package stubs
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 func panics() {
 	panic("boom")
@@ -160,6 +163,18 @@ func notImpl() error {
 
 func todo() error {
 	return errors.New("todo: later")
+}
+
+func todoUpper() error {
+	return errors.New("TODO: later")
+}
+
+func notImplFmt() error {
+	return fmt.Errorf("not implemented yet for %s", "x")
+}
+
+func processingTodoItem() error {
+	return fmt.Errorf("processing todo item %d", 1)
 }
 
 // TODO: finish this.
@@ -183,13 +198,16 @@ func unsupported() {
 		t.Fatal(err)
 	}
 	cases := map[string]string{
-		"panics":      "panic",
-		"noBody":      "nobod",
-		"notImpl":     "not-implemented",
-		"todo":        "todo",
-		"todoComment": "todo-comment",
-		"unsupported": "unsupported-file",
-		"real":        "",
+		"panics":             "panic",
+		"noBody":             "nobod",
+		"notImpl":            "not-implemented",
+		"todo":               "todo",
+		"todoUpper":          "todo",
+		"notImplFmt":         "not-implemented",
+		"processingTodoItem": "", // marker mid-string: not a stub
+		"todoComment":        "todo-comment",
+		"unsupported":        "unsupported-file",
+		"real":               "",
 	}
 	for name, want := range cases {
 		got := findSym(t, tree, "stubs", name).Stub
@@ -203,8 +221,8 @@ func unsupported() {
 			stubs++
 		}
 	}
-	if stubs != 6 {
-		t.Errorf("stub count = %d, want 6", stubs)
+	if stubs != 8 {
+		t.Errorf("stub count = %d, want 8", stubs)
 	}
 }
 

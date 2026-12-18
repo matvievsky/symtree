@@ -407,8 +407,8 @@ func collapse(s string) string {
 //	unsupported-file  declared in a *_unsupported.go or *_stub.go file
 //	nobod            declared without a body (assembly or cgo backing)
 //	panic             body calls panic
-//	not-implemented   body passes a "not implemented"/"unimplemented" string
-//	todo              body passes a string containing "todo"
+//	not-implemented   body passes a string starting with "not implemented"/"unimplemented"
+//	todo              body passes a string starting with "todo" (case-insensitive)
 //	todo-comment      short body plus a TODO in the doc comment
 func stubReason(d *ast.FuncDecl, unsupported bool) string {
 	if unsupported {
@@ -437,11 +437,13 @@ func stubReason(d *ast.FuncDecl, unsupported bool) string {
 		if !ok || bl.Kind != token.STRING {
 			return true
 		}
-		s := strings.ToLower(strings.Trim(bl.Value, "\"`"))
+		// Error-literal markers match by prefix (trimmed, case-insensitive),
+		// so a marker appearing mid-string is not a stub.
+		s := strings.ToLower(strings.TrimSpace(strings.Trim(bl.Value, "\"`")))
 		switch {
-		case strings.Contains(s, "not implemented"), strings.Contains(s, "unimplemented"):
+		case strings.HasPrefix(s, "not implemented"), strings.HasPrefix(s, "unimplemented"):
 			stub = "not-implemented"
-		case strings.Contains(s, "todo"):
+		case strings.HasPrefix(s, "todo"):
 			stub = "todo"
 		}
 		return stub == ""
