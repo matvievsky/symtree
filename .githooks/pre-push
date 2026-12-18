@@ -1,0 +1,6 @@
+#!/bin/sh
+# symtree pre-push hook: full benchmark suite (make-driven).
+set -e
+cd "$(git rev-parse --show-toplevel)"
+echo "pre-push: running make bench"
+make bench

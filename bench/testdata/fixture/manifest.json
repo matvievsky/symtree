@@ -1,0 +1,1932 @@
+{
+  "files": 57,
+  "lines": 2170,
+  "bytes": 47657,
+  "symbols": [
+    {
+      "pkg": "account",
+      "kind": "struct",
+      "name": "BatchIndex",
+      "exported": true,
+      "file": "account/account.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "func",
+      "name": "FlushState",
+      "exported": true,
+      "file": "account/account.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "interface",
+      "name": "GlobalTokenStore",
+      "exported": true,
+      "file": "account/account.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "func",
+      "name": "SaveEntries",
+      "exported": true,
+      "file": "account/account.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "func",
+      "name": "SplitItems",
+      "exported": true,
+      "file": "account/account.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "method",
+      "name": "ValidateState",
+      "exported": true,
+      "file": "account/account.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "interface",
+      "name": "GlobalSnapshotNotifier",
+      "exported": true,
+      "file": "account/service.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "struct",
+      "name": "LazyWindow",
+      "exported": true,
+      "file": "account/service.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "method",
+      "name": "MergeKeys",
+      "exported": true,
+      "file": "account/service.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "method",
+      "name": "RefreshBatches",
+      "exported": true,
+      "file": "account/service.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "func",
+      "name": "ValidateItems",
+      "exported": true,
+      "file": "account/service.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "func",
+      "name": "ValidateTokens",
+      "exported": true,
+      "file": "account/service.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "interface",
+      "name": "CachedIndexLoader",
+      "exported": true,
+      "file": "account/store.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "func",
+      "name": "CompactWindows",
+      "exported": true,
+      "file": "account/store.go"
+    },
+    {
+      "pkg": "account",
+      "kind": "func",
+      "name": "MergeConfig",
+      "exported": true,
+      "file": "account/store.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "CompactBatches",
+      "exported": true,
+      "file": "audit/audit.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "struct",
+      "name": "GlobalEntry",
+      "exported": true,
+      "file": "audit/audit.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "LoadConfig",
+      "exported": true,
+      "file": "audit/audit.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "LoadEntries",
+      "exported": true,
+      "file": "audit/audit.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "MergeConfig",
+      "exported": true,
+      "file": "audit/audit.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "method",
+      "name": "RefreshBatches",
+      "exported": true,
+      "file": "audit/audit.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "ValidateSnapshots",
+      "exported": true,
+      "file": "audit/audit.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "struct",
+      "name": "ActiveStore",
+      "exported": true,
+      "file": "audit/service.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "IndexBatches",
+      "exported": true,
+      "file": "audit/service.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "interface",
+      "name": "LazyStateNotifier",
+      "exported": true,
+      "file": "audit/service.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "method",
+      "name": "MergeKeys",
+      "exported": true,
+      "file": "audit/service.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "ResolveBatches",
+      "exported": true,
+      "file": "audit/service.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "ScanSnapshots",
+      "exported": true,
+      "file": "audit/service.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "CompactConfig",
+      "exported": true,
+      "file": "audit/store.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "interface",
+      "name": "OuterCacheLoader",
+      "exported": true,
+      "file": "audit/store.go"
+    },
+    {
+      "pkg": "audit",
+      "kind": "func",
+      "name": "ValidateItems",
+      "exported": true,
+      "file": "audit/store.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "method",
+      "name": "CompactTokens",
+      "exported": true,
+      "file": "billing/billing.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "ExportItems",
+      "exported": true,
+      "file": "billing/billing.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "ExportSnapshots",
+      "exported": true,
+      "file": "billing/billing.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "FlushTokens",
+      "exported": true,
+      "file": "billing/billing.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "struct",
+      "name": "InnerSnapshot",
+      "exported": true,
+      "file": "billing/billing.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "interface",
+      "name": "RemoteCacheStore",
+      "exported": true,
+      "file": "billing/billing.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "ResolveConfig",
+      "exported": true,
+      "file": "billing/billing.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "ResolveEntries",
+      "exported": true,
+      "file": "billing/billing.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "IndexSnapshots",
+      "exported": true,
+      "file": "billing/platform.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "CompactConfig",
+      "exported": true,
+      "file": "billing/service.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "ExportState",
+      "exported": true,
+      "file": "billing/service.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "interface",
+      "name": "InnerStoreNotifier",
+      "exported": true,
+      "file": "billing/service.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "LoadEntries",
+      "exported": true,
+      "file": "billing/service.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "struct",
+      "name": "OuterQueue",
+      "exported": true,
+      "file": "billing/service.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "method",
+      "name": "SaveConfig",
+      "exported": true,
+      "file": "billing/service.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "func",
+      "name": "SaveWindows",
+      "exported": true,
+      "file": "billing/service.go"
+    },
+    {
+      "pkg": "billing",
+      "kind": "method",
+      "name": "ValidateKeys",
+      "exported": true,
+      "file": "billing/service.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "interface",
+      "name": "CachedWindowStore",
+      "exported": true,
+      "file": "buffer/buffer.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "method",
+      "name": "CompactWindows",
+      "exported": true,
+      "file": "buffer/buffer.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "func",
+      "name": "IndexKeys",
+      "exported": true,
+      "file": "buffer/buffer.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "struct",
+      "name": "MainBatch",
+      "exported": true,
+      "file": "buffer/buffer.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "func",
+      "name": "ScanBatches",
+      "exported": true,
+      "file": "buffer/buffer.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "func",
+      "name": "SplitKeys",
+      "exported": true,
+      "file": "buffer/buffer.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "func",
+      "name": "ValidateSnapshots",
+      "exported": true,
+      "file": "buffer/buffer.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "func",
+      "name": "IndexEntries",
+      "exported": true,
+      "file": "buffer/platform.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "func",
+      "name": "CompactKeys",
+      "exported": true,
+      "file": "buffer/service.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "method",
+      "name": "CompactSnapshots",
+      "exported": true,
+      "file": "buffer/service.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "method",
+      "name": "ExportBatches",
+      "exported": true,
+      "file": "buffer/service.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "func",
+      "name": "FlushEntries",
+      "exported": true,
+      "file": "buffer/service.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "func",
+      "name": "IndexBatches",
+      "exported": true,
+      "file": "buffer/service.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "struct",
+      "name": "SharedLedger",
+      "exported": true,
+      "file": "buffer/service.go"
+    },
+    {
+      "pkg": "buffer",
+      "kind": "interface",
+      "name": "UserRecordNotifier",
+      "exported": true,
+      "file": "buffer/service.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "interface",
+      "name": "CachedOptionsStore",
+      "exported": true,
+      "file": "cache/cache.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "CompactRecords",
+      "exported": true,
+      "file": "cache/cache.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "method",
+      "name": "FlushBatches",
+      "exported": true,
+      "file": "cache/cache.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "MergeState",
+      "exported": true,
+      "file": "cache/cache.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "struct",
+      "name": "NestedConfig",
+      "exported": true,
+      "file": "cache/cache.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "RefreshRecords",
+      "exported": true,
+      "file": "cache/cache.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "SaveTokens",
+      "exported": true,
+      "file": "cache/cache.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "struct",
+      "name": "BatchLedger",
+      "exported": true,
+      "file": "cache/service.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "ExportRecords",
+      "exported": true,
+      "file": "cache/service.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "method",
+      "name": "LoadTokens",
+      "exported": true,
+      "file": "cache/service.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "interface",
+      "name": "OuterOptionsNotifier",
+      "exported": true,
+      "file": "cache/service.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "RefreshBatches",
+      "exported": true,
+      "file": "cache/service.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "method",
+      "name": "ScanConfig",
+      "exported": true,
+      "file": "cache/service.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "ScanWindows",
+      "exported": true,
+      "file": "cache/service.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "MergeBatches",
+      "exported": true,
+      "file": "cache/stubs.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "ScanItems",
+      "exported": true,
+      "file": "cache/stubs.go"
+    },
+    {
+      "pkg": "cache",
+      "kind": "func",
+      "name": "ScanKeys",
+      "exported": true,
+      "file": "cache/stubs.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "ExportRecords",
+      "exported": true,
+      "file": "catalog/catalog.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "FlushItems",
+      "exported": true,
+      "file": "catalog/catalog.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "struct",
+      "name": "QuickStore",
+      "exported": true,
+      "file": "catalog/catalog.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "method",
+      "name": "RefreshTokens",
+      "exported": true,
+      "file": "catalog/catalog.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "SaveBatches",
+      "exported": true,
+      "file": "catalog/catalog.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "SaveConfig",
+      "exported": true,
+      "file": "catalog/catalog.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "ExportItems",
+      "exported": true,
+      "file": "catalog/service.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "ExportSnapshots",
+      "exported": true,
+      "file": "catalog/service.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "method",
+      "name": "LoadKeys",
+      "exported": true,
+      "file": "catalog/service.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "LoadWindows",
+      "exported": true,
+      "file": "catalog/service.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "struct",
+      "name": "MainLedger",
+      "exported": true,
+      "file": "catalog/service.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "interface",
+      "name": "OuterWindowNotifier",
+      "exported": true,
+      "file": "catalog/service.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "method",
+      "name": "ResolveItems",
+      "exported": true,
+      "file": "catalog/service.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "SaveKeys",
+      "exported": true,
+      "file": "catalog/service.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "interface",
+      "name": "CachedOptionsLoader",
+      "exported": true,
+      "file": "catalog/store.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "RefreshSnapshots",
+      "exported": true,
+      "file": "catalog/store.go"
+    },
+    {
+      "pkg": "catalog",
+      "kind": "func",
+      "name": "SaveWindows",
+      "exported": true,
+      "file": "catalog/store.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "interface",
+      "name": "BatchWindowStore",
+      "exported": true,
+      "file": "cluster/cluster.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "CompactTokens",
+      "exported": true,
+      "file": "cluster/cluster.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "ExportKeys",
+      "exported": true,
+      "file": "cluster/cluster.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "struct",
+      "name": "PrimaryLedger",
+      "exported": true,
+      "file": "cluster/cluster.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "ResolveBatches",
+      "exported": true,
+      "file": "cluster/cluster.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "SaveWindows",
+      "exported": true,
+      "file": "cluster/cluster.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "SplitKeys",
+      "exported": true,
+      "file": "cluster/cluster.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "method",
+      "name": "ValidateBatches",
+      "exported": true,
+      "file": "cluster/cluster.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "struct",
+      "name": "FastToken",
+      "exported": true,
+      "file": "cluster/service.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "method",
+      "name": "LoadConfig",
+      "exported": true,
+      "file": "cluster/service.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "interface",
+      "name": "MainConfigNotifier",
+      "exported": true,
+      "file": "cluster/service.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "MergeRecords",
+      "exported": true,
+      "file": "cluster/service.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "MergeWindows",
+      "exported": true,
+      "file": "cluster/service.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "method",
+      "name": "ResolveConfig",
+      "exported": true,
+      "file": "cluster/service.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "ScanSnapshots",
+      "exported": true,
+      "file": "cluster/service.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "RefreshWindows",
+      "exported": true,
+      "file": "cluster/stubs.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "ResolveEntries",
+      "exported": true,
+      "file": "cluster/stubs.go"
+    },
+    {
+      "pkg": "cluster",
+      "kind": "func",
+      "name": "ScanRecords",
+      "exported": true,
+      "file": "cluster/stubs.go"
+    },
+    {
+      "pkg": "compat",
+      "kind": "func",
+      "name": "LegacyFlush",
+      "exported": true,
+      "file": "compat/compat_asm.go"
+    },
+    {
+      "pkg": "compat",
+      "kind": "func",
+      "name": "LegacySync",
+      "exported": true,
+      "file": "compat/compat_asm.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "func",
+      "name": "CompactSnapshots",
+      "exported": true,
+      "file": "config/config.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "func",
+      "name": "RefreshSnapshots",
+      "exported": true,
+      "file": "config/config.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "method",
+      "name": "ScanState",
+      "exported": true,
+      "file": "config/config.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "func",
+      "name": "SplitState",
+      "exported": true,
+      "file": "config/config.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "struct",
+      "name": "UserToken",
+      "exported": true,
+      "file": "config/config.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "func",
+      "name": "MergeTokens",
+      "exported": true,
+      "file": "config/platform.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "method",
+      "name": "MergeState",
+      "exported": true,
+      "file": "config/service.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "struct",
+      "name": "RemoteRecord",
+      "exported": true,
+      "file": "config/service.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "func",
+      "name": "SplitItems",
+      "exported": true,
+      "file": "config/service.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "func",
+      "name": "SplitSnapshots",
+      "exported": true,
+      "file": "config/service.go"
+    },
+    {
+      "pkg": "config",
+      "kind": "interface",
+      "name": "WideQueueNotifier",
+      "exported": true,
+      "file": "config/service.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "method",
+      "name": "CompactKeys",
+      "exported": true,
+      "file": "delta/delta.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "func",
+      "name": "ExportKeys",
+      "exported": true,
+      "file": "delta/delta.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "interface",
+      "name": "InnerQueueStore",
+      "exported": true,
+      "file": "delta/delta.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "func",
+      "name": "SaveWindows",
+      "exported": true,
+      "file": "delta/delta.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "struct",
+      "name": "SharedItem",
+      "exported": true,
+      "file": "delta/delta.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "func",
+      "name": "SplitConfig",
+      "exported": true,
+      "file": "delta/delta.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "struct",
+      "name": "CachedRecord",
+      "exported": true,
+      "file": "delta/service.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "func",
+      "name": "LoadKeys",
+      "exported": true,
+      "file": "delta/service.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "method",
+      "name": "MergeTokens",
+      "exported": true,
+      "file": "delta/service.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "func",
+      "name": "SaveBatches",
+      "exported": true,
+      "file": "delta/service.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "func",
+      "name": "SplitItems",
+      "exported": true,
+      "file": "delta/service.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "interface",
+      "name": "UserRecordNotifier",
+      "exported": true,
+      "file": "delta/service.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "func",
+      "name": "IndexBatches",
+      "exported": true,
+      "file": "delta/store.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "interface",
+      "name": "LazyEntryLoader",
+      "exported": true,
+      "file": "delta/store.go"
+    },
+    {
+      "pkg": "delta",
+      "kind": "func",
+      "name": "LoadWindows",
+      "exported": true,
+      "file": "delta/store.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "interface",
+      "name": "BatchStoreStore",
+      "exported": true,
+      "file": "event/event.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "method",
+      "name": "CompactEntries",
+      "exported": true,
+      "file": "event/event.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "ExportBatches",
+      "exported": true,
+      "file": "event/event.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "RefreshItems",
+      "exported": true,
+      "file": "event/event.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "ResolveConfig",
+      "exported": true,
+      "file": "event/event.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "SaveTokens",
+      "exported": true,
+      "file": "event/event.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "struct",
+      "name": "WideIndex",
+      "exported": true,
+      "file": "event/event.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "struct",
+      "name": "GlobalStore",
+      "exported": true,
+      "file": "event/service.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "method",
+      "name": "MergeKeys",
+      "exported": true,
+      "file": "event/service.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "interface",
+      "name": "OuterBatchNotifier",
+      "exported": true,
+      "file": "event/service.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "RefreshConfig",
+      "exported": true,
+      "file": "event/service.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "ResolveWindows",
+      "exported": true,
+      "file": "event/service.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "ValidateEntries",
+      "exported": true,
+      "file": "event/service.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "IndexState",
+      "exported": true,
+      "file": "event/stubs.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "ResolveRecords",
+      "exported": true,
+      "file": "event/stubs.go"
+    },
+    {
+      "pkg": "event",
+      "kind": "func",
+      "name": "SaveKeys",
+      "exported": true,
+      "file": "event/stubs.go"
+    },
+    {
+      "pkg": "fixture",
+      "kind": "func",
+      "name": "Version",
+      "exported": true,
+      "file": "doc.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "struct",
+      "name": "FastState",
+      "exported": true,
+      "file": "graph/graph.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "func",
+      "name": "LoadKeys",
+      "exported": true,
+      "file": "graph/graph.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "func",
+      "name": "ResolveConfig",
+      "exported": true,
+      "file": "graph/graph.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "func",
+      "name": "ResolveKeys",
+      "exported": true,
+      "file": "graph/graph.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "method",
+      "name": "ScanRecords",
+      "exported": true,
+      "file": "graph/graph.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "func",
+      "name": "ScanState",
+      "exported": true,
+      "file": "graph/graph.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "interface",
+      "name": "WideRecordStore",
+      "exported": true,
+      "file": "graph/graph.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "struct",
+      "name": "BatchSnapshot",
+      "exported": true,
+      "file": "graph/service.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "func",
+      "name": "CompactConfig",
+      "exported": true,
+      "file": "graph/service.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "interface",
+      "name": "DurableWindowNotifier",
+      "exported": true,
+      "file": "graph/service.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "func",
+      "name": "IndexKeys",
+      "exported": true,
+      "file": "graph/service.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "method",
+      "name": "RefreshSnapshots",
+      "exported": true,
+      "file": "graph/service.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "interface",
+      "name": "MainSnapshotLoader",
+      "exported": true,
+      "file": "graph/store.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "func",
+      "name": "MergeBatches",
+      "exported": true,
+      "file": "graph/store.go"
+    },
+    {
+      "pkg": "graph",
+      "kind": "func",
+      "name": "SplitItems",
+      "exported": true,
+      "file": "graph/store.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "FlushWindows",
+      "exported": true,
+      "file": "ledger/ledger.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "struct",
+      "name": "LazyEntry",
+      "exported": true,
+      "file": "ledger/ledger.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "method",
+      "name": "MergeItems",
+      "exported": true,
+      "file": "ledger/ledger.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "MergeTokens",
+      "exported": true,
+      "file": "ledger/ledger.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "RefreshTokens",
+      "exported": true,
+      "file": "ledger/ledger.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "SaveEntries",
+      "exported": true,
+      "file": "ledger/ledger.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "SaveTokens",
+      "exported": true,
+      "file": "ledger/platform.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "CompactBatches",
+      "exported": true,
+      "file": "ledger/service.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "CompactTokens",
+      "exported": true,
+      "file": "ledger/service.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "MergeState",
+      "exported": true,
+      "file": "ledger/service.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "struct",
+      "name": "QuickIndex",
+      "exported": true,
+      "file": "ledger/service.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "interface",
+      "name": "RemoteStateNotifier",
+      "exported": true,
+      "file": "ledger/service.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "method",
+      "name": "ScanTokens",
+      "exported": true,
+      "file": "ledger/service.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "func",
+      "name": "SplitSnapshots",
+      "exported": true,
+      "file": "ledger/service.go"
+    },
+    {
+      "pkg": "ledger",
+      "kind": "method",
+      "name": "SplitWindows",
+      "exported": true,
+      "file": "ledger/service.go"
+    },
+    {
+      "pkg": "legacy",
+      "kind": "func",
+      "name": "RebuildLegacy",
+      "exported": true,
+      "file": "legacy/legacy_unsupported.go"
+    },
+    {
+      "pkg": "legacy",
+      "kind": "func",
+      "name": "ScanLegacy",
+      "exported": true,
+      "file": "legacy/legacy_unsupported.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "IndexEntries",
+      "exported": true,
+      "file": "mail/mail.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "struct",
+      "name": "OuterBatch",
+      "exported": true,
+      "file": "mail/mail.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "method",
+      "name": "RefreshEntries",
+      "exported": true,
+      "file": "mail/mail.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "SaveEntries",
+      "exported": true,
+      "file": "mail/mail.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "SplitWindows",
+      "exported": true,
+      "file": "mail/mail.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "ValidateBatches",
+      "exported": true,
+      "file": "mail/mail.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "ValidateRecords",
+      "exported": true,
+      "file": "mail/mail.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "struct",
+      "name": "FastSnapshot",
+      "exported": true,
+      "file": "mail/service.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "MergeItems",
+      "exported": true,
+      "file": "mail/service.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "interface",
+      "name": "OuterLedgerNotifier",
+      "exported": true,
+      "file": "mail/service.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "RefreshConfig",
+      "exported": true,
+      "file": "mail/service.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "method",
+      "name": "ResolveKeys",
+      "exported": true,
+      "file": "mail/service.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "method",
+      "name": "ScanEntries",
+      "exported": true,
+      "file": "mail/service.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "ExportConfig",
+      "exported": true,
+      "file": "mail/stubs.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "SplitConfig",
+      "exported": true,
+      "file": "mail/stubs.go"
+    },
+    {
+      "pkg": "mail",
+      "kind": "func",
+      "name": "SplitSnapshots",
+      "exported": true,
+      "file": "mail/stubs.go"
+    },
+    {
+      "pkg": "misc",
+      "kind": "func",
+      "name": "ClampInt",
+      "exported": true,
+      "file": "misc/misc.go"
+    },
+    {
+      "pkg": "misc",
+      "kind": "func",
+      "name": "SumSquares",
+      "exported": true,
+      "file": "misc/misc.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "func",
+      "name": "CompactItems",
+      "exported": true,
+      "file": "notify/notify.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "interface",
+      "name": "EdgeCacheStore",
+      "exported": true,
+      "file": "notify/notify.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "method",
+      "name": "FlushItems",
+      "exported": true,
+      "file": "notify/notify.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "struct",
+      "name": "RemoteQueue",
+      "exported": true,
+      "file": "notify/notify.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "func",
+      "name": "ResolveKeys",
+      "exported": true,
+      "file": "notify/notify.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "func",
+      "name": "ResolveTokens",
+      "exported": true,
+      "file": "notify/notify.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "func",
+      "name": "ValidateState",
+      "exported": true,
+      "file": "notify/notify.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "interface",
+      "name": "DurableItemNotifier",
+      "exported": true,
+      "file": "notify/service.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "func",
+      "name": "MergeState",
+      "exported": true,
+      "file": "notify/service.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "struct",
+      "name": "OuterToken",
+      "exported": true,
+      "file": "notify/service.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "method",
+      "name": "ResolveItems",
+      "exported": true,
+      "file": "notify/service.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "func",
+      "name": "ScanWindows",
+      "exported": true,
+      "file": "notify/service.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "interface",
+      "name": "CachedStateLoader",
+      "exported": true,
+      "file": "notify/store.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "func",
+      "name": "MergeTokens",
+      "exported": true,
+      "file": "notify/store.go"
+    },
+    {
+      "pkg": "notify",
+      "kind": "func",
+      "name": "ValidateWindows",
+      "exported": true,
+      "file": "notify/store.go"
+    },
+    {
+      "pkg": "registry",
+      "kind": "method",
+      "name": "Add",
+      "exported": true,
+      "file": "registry/registry.go"
+    },
+    {
+      "pkg": "registry",
+      "kind": "method",
+      "name": "Len",
+      "exported": true,
+      "file": "registry/registry.go"
+    },
+    {
+      "pkg": "registry",
+      "kind": "method",
+      "name": "Names",
+      "exported": true,
+      "file": "registry/registry.go"
+    },
+    {
+      "pkg": "registry",
+      "kind": "func",
+      "name": "NewRegistry",
+      "exported": true,
+      "file": "registry/registry.go"
+    },
+    {
+      "pkg": "registry",
+      "kind": "struct",
+      "name": "Options",
+      "exported": true,
+      "file": "registry/registry.go"
+    },
+    {
+      "pkg": "registry",
+      "kind": "struct",
+      "name": "Registry",
+      "exported": true,
+      "file": "registry/registry.go"
+    },
+    {
+      "pkg": "registry",
+      "kind": "func",
+      "name": "TestNewRegistryValidatesWorkers",
+      "exported": true,
+      "file": "registry/registry_test.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "func",
+      "name": "RefreshConfig",
+      "exported": true,
+      "file": "search/platform.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "func",
+      "name": "CompactItems",
+      "exported": true,
+      "file": "search/search.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "func",
+      "name": "CompactTokens",
+      "exported": true,
+      "file": "search/search.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "func",
+      "name": "LoadItems",
+      "exported": true,
+      "file": "search/search.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "func",
+      "name": "MergeItems",
+      "exported": true,
+      "file": "search/search.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "interface",
+      "name": "OuterStoreStore",
+      "exported": true,
+      "file": "search/search.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "method",
+      "name": "SplitConfig",
+      "exported": true,
+      "file": "search/search.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "struct",
+      "name": "ValidCache",
+      "exported": true,
+      "file": "search/search.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "struct",
+      "name": "DurableQueue",
+      "exported": true,
+      "file": "search/service.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "func",
+      "name": "FlushKeys",
+      "exported": true,
+      "file": "search/service.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "func",
+      "name": "FlushTokens",
+      "exported": true,
+      "file": "search/service.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "method",
+      "name": "MergeTokens",
+      "exported": true,
+      "file": "search/service.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "method",
+      "name": "SaveKeys",
+      "exported": true,
+      "file": "search/service.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "func",
+      "name": "SplitKeys",
+      "exported": true,
+      "file": "search/service.go"
+    },
+    {
+      "pkg": "search",
+      "kind": "interface",
+      "name": "UserSnapshotNotifier",
+      "exported": true,
+      "file": "search/service.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "method",
+      "name": "Close",
+      "exported": true,
+      "file": "store/store.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "method",
+      "name": "Delete",
+      "exported": true,
+      "file": "store/store.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "method",
+      "name": "Get",
+      "exported": true,
+      "file": "store/store.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "struct",
+      "name": "MemStore",
+      "exported": true,
+      "file": "store/store.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "func",
+      "name": "NewMemStore",
+      "exported": true,
+      "file": "store/store.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "method",
+      "name": "Put",
+      "exported": true,
+      "file": "store/store.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "interface",
+      "name": "Store",
+      "exported": true,
+      "file": "store/store.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "method",
+      "name": "Watch",
+      "exported": true,
+      "file": "store/store.go"
+    },
+    {
+      "pkg": "store",
+      "kind": "func",
+      "name": "TestMemStoreRoundTrip",
+      "exported": true,
+      "file": "store/store_test.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "ExportEntries",
+      "exported": true,
+      "file": "sync/service.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "FlushItems",
+      "exported": true,
+      "file": "sync/service.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "method",
+      "name": "FlushTokens",
+      "exported": true,
+      "file": "sync/service.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "interface",
+      "name": "MainIndexNotifier",
+      "exported": true,
+      "file": "sync/service.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "struct",
+      "name": "MainToken",
+      "exported": true,
+      "file": "sync/service.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "method",
+      "name": "RefreshRecords",
+      "exported": true,
+      "file": "sync/service.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "MergeItems",
+      "exported": true,
+      "file": "sync/stubs.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "ResolveConfig",
+      "exported": true,
+      "file": "sync/stubs.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "ScanState",
+      "exported": true,
+      "file": "sync/stubs.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "CompactConfig",
+      "exported": true,
+      "file": "sync/sync.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "method",
+      "name": "CompactItems",
+      "exported": true,
+      "file": "sync/sync.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "struct",
+      "name": "DurableState",
+      "exported": true,
+      "file": "sync/sync.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "FlushWindows",
+      "exported": true,
+      "file": "sync/sync.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "ResolveKeys",
+      "exported": true,
+      "file": "sync/sync.go"
+    },
+    {
+      "pkg": "sync",
+      "kind": "func",
+      "name": "SaveState",
+      "exported": true,
+      "file": "sync/sync.go"
+    },
+    {
+      "pkg": "util",
+      "kind": "func",
+      "name": "CrashOnEmpty",
+      "exported": true,
+      "file": "util/util.go"
+    },
+    {
+      "pkg": "util",
+      "kind": "func",
+      "name": "PartialIndex",
+      "exported": true,
+      "file": "util/util.go"
+    },
+    {
+      "pkg": "util",
+      "kind": "func",
+      "name": "RemoteFlush",
+      "exported": true,
+      "file": "util/util.go"
+    },
+    {
+      "pkg": "util",
+      "kind": "func",
+      "name": "SumSquares",
+      "exported": true,
+      "file": "util/util.go"
+    }
+  ]
+}

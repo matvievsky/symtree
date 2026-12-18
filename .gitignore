@@ -1,0 +1,15 @@
+# Binaries
+/bin/
+/symtree
+/symtree-eval
+
+# Local environment / secrets — never commit
+.env
+
+# Go
+*.test
+*.out
+coverage.html
+
+# Editor/OS noise
+.DS_Store
