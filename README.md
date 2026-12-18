@@ -3,15 +3,17 @@
 A read-only `go/ast` symbol/interface tree extractor for Go codebases.
 
 `symtree` lists every type, struct, interface, function, and method in a Go
-tree with its full signature, `file:line`, exported flag, build tags, and
-stub markers (`panic` / `nobod` / `unsupported-file` / `not-implemented` /
-`todo` / `todo-comment`), grouped by package. The result is a compact,
-precise code summary meant to feed LLM agent briefs and delegation context
-instead of reading whole files.
+tree with its full signature (methods include their receiver), `file:line`,
+exported flag, build tags, stub markers (`panic` / `nobod` /
+`unsupported-file` / `not-implemented` / `todo` / `todo-comment`), and
+optionally statically resolved outgoing call edges — grouped by package. The
+result is a compact, precise code summary meant to feed LLM agent briefs and
+delegation context instead of reading whole files.
 
 **Design constraints:** single-purpose, deterministic, standard library only
 — zero dependencies (no cobra, no viper). The CLI is `symtree [flags] <dir>`
-built on the `flag` package. Output format is stable and backward-compatible.
+built on the `flag` package. Output format is stable; call edges are
+additive — they appear only with `-calls`.
 
 ## Why
 
@@ -45,6 +47,8 @@ Flags:
   -with-tests   include _test.go files (excluded by default)
   -pkg a,b      comma-separated package-path substrings to include
                 (e.g. -pkg internal/client,internal/apply)
+  -calls        resolve statically derivable outgoing call edges per
+                func/method (default off; output unchanged without it)
 ```
 
 Examples:
@@ -54,6 +58,7 @@ symtree .                          # markdown tree of the current module
 symtree -json ./... > tree.json    # machine-readable form
 symtree -pkg internal/store .     # only packages whose path contains "internal/store"
 symtree -with-tests .              # include test files
+symtree -calls .                   # include resolved call edges
 ```
 
 Skipped automatically: `.git`, `vendor`, `testdata`, `node_modules`, and
@@ -89,7 +94,43 @@ _generated … · read-only go/ast inspection · _test.go excluded unless -with-
 
 JSON output mirrors the same structure (`generated`, `packages[]` with
 `path` and `symbols[]` entries carrying `kind`, `name`, `exported`,
-`signature`, `file`, `line`, `members`).
+`signature`, `file`, `line`, `members`, and `calls` when `-calls` is on).
+
+Method signatures include the receiver. With `-calls`, func/method lines may
+carry an indented call-edges line (sorted, deduplicated per symbol):
+
+```markdown
+- `func (r *Runner) Run(items []string) int` — alpha/alpha.go:34 · exported
+    - calls: Runner.Label, alpha.helperFormat
+- `func (j *Job) Run() string` — beta/beta.go:21 · exported
+    - calls: Job.trim, alpha.Normalize
+```
+
+Edges resolve same-package funcs (`pkgpath.Func`), cross-package funcs
+mapped through the root `go.mod`, and same-package method calls with an
+inferable receiver (`Type.Method`). Builtins, closures, interface-typed
+receivers, external packages, and chained/field selectors are skipped by
+design — absence of an edge does not mean the call does not exist.
+`-pkg` and `-calls` combine: resolution covers the whole module, the filter
+only narrows the rendered output.
+
+## Hermes Agent skill
+
+The repo ships a Hermes Agent skill at `skills/symtree/SKILL.md` that
+teaches any Hermes agent to use symtree: when to use it, all flags including
+`-calls`, output format, call-graph limits, and verification steps.
+
+Install (from a clone of this repo):
+
+```sh
+cp -R skills/symtree ~/.hermes/skills/
+```
+
+Or symlink it to stay in sync with the repo:
+
+```sh
+ln -s "$PWD/skills/symtree" ~/.hermes/skills/symtree
+```
 
 ## Benchmarks
 
@@ -149,20 +190,25 @@ SYMTREE_BENCH_DIR=/path/to/large/go/tree make bench
 
 `cmd/symtree-eval` is a separate binary (not a symtree subcommand) that
 measures how much smaller and more precise the context is when an LLM
-answers fixed code questions using symtree output vs. raw files. It reads
-its connection settings from a `.env` file:
+answers fixed code questions using symtree output vs. raw files. It runs
+against a dedicated eval corpus at `eval/testdata/corpus` — the benchmark
+fixture contains no resolvable call edges, so the corpus adds deliberate
+call-graph scenarios (same-package, cross-package, method, and absence
+cases). The full protocol, question list, and per-question results live in
+[EVAL.md](EVAL.md).
 
 ```sh
 cp .env.example .env   # then edit LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
-make eval              # runs the harness against the fixture
+make eval              # runs the harness against the eval corpus
 ```
 
 `.env` is gitignored; only `.env.example` (placeholders) is committed. An
 OpenAI-compatible endpoint works; the example points at a local server.
 
-Measured result on the fixture (local endpoint, 4 fixed questions, 8 calls):
-4/4 correct with both contexts; **1.6x fewer prompt tokens** with symtree
-context (52,488 → 32,536).
+Measured result (local endpoint, 10 fixed questions covering the call
+graph, one honest pass per context): raw context 9/10 correct, symtree
+context 10/10; **1.2x fewer prompt tokens** with symtree context
+(7,143 → 6,173). The single raw miss is a real result, reported as-is.
 
 ## Development
 
@@ -194,6 +240,8 @@ cmd/symtree/       CLI entry point (stdlib flag only)
 cmd/symtree-eval/  optional LLM evaluation harness (separate binary)
 internal/symtree/  extraction + rendering library, with unit tests
 bench/             benchmarks, fixture generator, checked-in fixture
+eval/testdata/     dedicated eval corpus (call-graph scenarios)
+skills/symtree/    Hermes Agent skill (installable)
 .githooks/         pre-commit / pre-push hooks (run make targets)
 ```
 
