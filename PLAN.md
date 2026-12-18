@@ -21,7 +21,7 @@ Owner decisions (18.12.2026, chat):
 |---|------|------------|--------|
 | Q1 | Call graph (`-calls`) | `make fmt vet test` green; default output byte-identical (existing goldens untouched); new resolution tests pass; `symtree -calls` shows real edges | done 19.12 (5e5ea7b core, 9d1ed50 tests; verified: acceptance green, golden diff 0 bytes, cross-filter edges resolve, JSON calls key present) |
 | Q2 | Receiver in signatures + stub prefix tightening | signature test updated to receiver form; false-positive regression test passes; goldens change only where a method receiver appears | done 19.12 (29a72b0 receiver rendering, fb36115 prefix stub markers; verified: acceptance green, goldens 0 bytes, manifest stores no signatures, compression 1.603x -> 1.560x reported as-is) |
-| Q3 | Eval expansion + call-graph coverage | at least 8 questions including call-graph ones; `make eval` runs against the local endpoint; honest numbers reported as-is; corpus decision for call edges (see carry-over) | pending (dispatch 19.12) |
+| Q3 | Eval expansion + call-graph coverage | at least 8 questions including call-graph ones; `make eval` runs against the local endpoint; honest numbers reported as-is; corpus decision for call edges (see carry-over) | done 19.12 (79f3b64 harness+corpus, 7e1fd8e EVAL.md; verified: independent make eval re-run reproduced 9/10 raw vs 10/10 symtree, 1.2x token reduction; frozen files 0 bytes) |
 | Q4 | Hermes skill + README install docs | skill installs into `~/.hermes/skills/`, documents all flags incl. `-calls`; README install section added | pending (coordinator) |
 
 ## Contract (Q1 — pinned for dependent items)
@@ -55,3 +55,9 @@ Owner decisions (18.12.2026, chat):
 - 19.12.2026: Q2 verified and closed (29a72b0 receiver rendering, fb36115
   prefix stub markers). Manifest stores no signatures; compression ratio
   shifted 1.603x -> 1.560x (longer signatures), reported as-is.
+- 19.12.2026: Q3 verified and closed (79f3b64 harness+corpus, 7e1fd8e
+  EVAL.md). Independent re-run of make eval reproduced the recorded numbers
+  exactly (temp 0, deterministic): raw 9/10 vs symtree 10/10, 1.2x fewer
+  prompt tokens. EVAL.md created fresh (it did not exist before; the brief
+  anchor was wrong — code/doc on disk wins). Options field is IncludeTests,
+  not WithTests (code won).
