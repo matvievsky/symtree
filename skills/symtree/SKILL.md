@@ -23,6 +23,9 @@ modifies the analyzed code, and the tool itself has zero module dependencies.
 
 - Before writing a delegation brief: pull exact signatures so the delegate
   WIRES existing helpers instead of re-implementing them.
+- Before delegating a blind-write slice: grep the cache for the slice's target
+  symbols — zero hits is the clean-slate check that the work is truly
+  unwritten; any hits give `file:line` anchors for the brief.
 - Duplication audits: "is X already implemented?" — query the tree, don't read
   whole files.
 - Call graph questions: "what does X call", "who calls X" (with `-calls`).
@@ -42,7 +45,8 @@ modifies the analyzed code, and the tool itself has zero module dependencies.
 1. Binary — from the repo checkout:
    `terminal(command="go build -o symtree ./cmd/symtree", workdir=<repo-checkout>)`
 2. Skill — copy this `skills/symtree/` directory into the agent skills
-   directory (`~/.hermes/skills/symtree/`) so the agent loads it.
+   directory under its category subdirectory (e.g.
+   `~/.hermes/skills/software-development/symtree/`) so the agent loads it.
 
 ## How to Run
 
@@ -63,6 +67,9 @@ Flags:
 ## Quick Reference
 
 - Full tree: `symtree <repo> > out/proj.md`
+- Package list first (big repos): `grep '^## ' out/proj.md` — inventory the
+  packages before slicing. A full-module tree runs to hundreds of KB, too much
+  for one prompt; narrow with `-pkg`, then add `-calls` for the slice.
 - Brief-sized slice: `symtree -pkg internal/client <repo>`
 - Call graph: `symtree -calls <repo> > out/proj.md`
 - Who calls X: `grep -n 'X\.Method' out/proj.md` (or the func name) — callers
@@ -92,6 +99,10 @@ Flags:
 - Skipped (no edge, by design): builtins, closures, interface-typed
   receivers, external packages, chained selectors, struct-field selectors.
   Absence of an edge does NOT mean the call does not exist.
+- Interface dispatch is invisible: go/ast without go/types cannot tell which
+  concrete type backs an interface value. Before trusting a missing edge in a
+  refactor, recover implementations with `grep` on the type/method name or
+  with gopls.
 - `-pkg` and `-calls` combine: resolution covers every package of the module;
   the filter only narrows the rendered output.
 - Reverse lookup is a grep over `calls:` lines — no separate index section.
