@@ -1,6 +1,6 @@
 ---
 name: symtree
-description: "Map a Go codebase: symbols, signatures, stubs, call edges."
+description: "Map a Go codebase: symbols, signatures, stubs, call edges, definitions, implementations, references."
 version: 0.2.0
 author: Alexey Matvievsky (matvievsky), Hermes Agent
 license: MIT
@@ -44,6 +44,9 @@ it.
 
 - Go toolchain (only `go build` needs it; symtree has no module dependencies).
 - A checkout of the symtree repo.
+- `gopls` (only for `-impl`, `-refs`, `-warmup`):
+  `go install golang.org/x/tools/gopls@latest`. Every other mode is pure
+  `go/ast` and spawns no subprocesses.
 
 ## Install
 
@@ -54,6 +57,10 @@ it.
    `~/.hermes/skills/software-development/symtree/`) so the agent loads it.
 
 ## How to Run
+
+**Session start:** run `symtree -warmup .` once to warm the shared gopls
+daemon, so the first `-impl`/`-refs` query hits a warm index instead of
+paying cold-start cost.
 
 ```
 symtree [flags] <repo-dir> > out/<project>.md
@@ -71,11 +78,26 @@ Flags:
 - `-callers` — emit a reverse call index, callee → sorted unique callers
   (implies `-calls`); the "what breaks if I change this" view.
 - `-pkgs` — emit a package summary (symbol/type/stub counts), no signatures.
+- `-def <name[,name...]>` — print the verbatim source of named declarations
+  (funcs, methods, types) with doc comments. Name forms: `Tree`,
+  `callRecorder.edge`, `(*callRecorder).edge`, `internal/symtree.Tree`.
+  Missing symbol → stderr + exit 1. `-json` supported.
+- `-impl <symbol>` — list implementations of an interface via gopls (needs
+  gopls on PATH).
+- `-refs <symbol>` — list every reference to a symbol via gopls (needs gopls
+  on PATH), including interface-dispatch call sites.
+- `-warmup` — warm the gopls workspace index and exit.
+- `-lsp-direct` — run `gopls serve` without the shared daemon (strict
+  sandboxes); combine with `-impl`/`-refs`/`-warmup`.
 - `-with-tests` — include `_test.go` files (excluded by default).
 - `-json` — machine-readable output.
+- `-version` — print `symtree <version>` and exit.
 
-Output modes are exclusive; when several are set the first of `-mermaid`,
-`-callers`, `-pkgs`, `-json` wins, otherwise the markdown tree is emitted.
+Output modes are exclusive; when several are set `-def` wins, then the first
+of `-mermaid`, `-callers`, `-pkgs`, `-json`. LSP modes (`-impl`, `-refs`,
+`-warmup`) are mutually exclusive with each other and with all AST modes;
+`-json` is an output modifier for them and `-pkg`/`-with-tests` are shared
+resolution filters.
 
 ## Task → Command
 
@@ -89,6 +111,13 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 - What breaks if I change X (reverse) → `symtree -callers .` then grep the
   callee; or `grep -n 'X\.Method' out/proj.md` on a cached tree
 - Call graph as a diagram → `symtree -mermaid -pkg <target> .`
+- Read one declaration exactly → `symtree -def Symbol .` — INSTEAD OF
+  `cat`/`sed` on the file; returns just the declaration with doc comments
+- What implements interface X → `symtree -impl X .` — INSTEAD OF grepping
+  for the type name; gopls resolves embedding and interface dispatch
+- Where is X used → `symtree -refs X .` — INSTEAD OF grep; includes
+  interface-typed call sites grep cannot see
+- Warm the daemon before a navigation burst → `symtree -warmup .`
 - Find unfinished work → `symtree . | grep STUB`
 - One symbol's signature → `symtree -pkg <p> . | grep '<Symbol>'`
 
@@ -119,8 +148,8 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
   Absence of an edge does NOT mean the call does not exist.
 - Interface dispatch is invisible: go/ast without go/types cannot tell which
   concrete type backs an interface value. Before trusting a missing edge in a
-  refactor, recover implementations with `grep` on the type/method name or
-  with gopls.
+  refactor, recover implementations with `symtree -impl <Interface> .`
+  (gopls-backed; requires gopls on PATH) instead of grep.
 - `-pkg` and `-calls` combine: resolution covers every package of the module;
   the filter only narrows the rendered output.
 - Reverse lookup: `-callers` emits a dedicated callee → callers index; on a

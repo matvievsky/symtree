@@ -55,7 +55,19 @@ Flags:
                 (implies -calls); the "what breaks if I change X" view
   -pkgs         emit a package summary (symbol/type/stub counts), no
                 signatures — the top-level map to read before -pkg
+  -def a,b      extract the exact source of named declarations
+                (funcs, methods, types; comma-separated list)
+  -impl sym     list implementations of an interface via gopls LSP
+  -refs sym     list every reference to a symbol via gopls LSP
+  -warmup       warm up the gopls workspace index and exit
+  -lsp-direct   run gopls serve directly instead of via the shared
+                daemon (strict sandboxes; combine with -impl/-refs/-warmup)
+  -version      print "symtree <version>" and exit
 ```
+
+LSP modes (`-impl`, `-refs`, `-warmup`) require `gopls` on PATH and are
+mutually exclusive with each other and with the AST modes; every other mode
+is pure `go/ast` and never spawns a subprocess.
 
 Examples:
 
@@ -126,6 +138,176 @@ receivers, external packages, and chained/field selectors are skipped by
 design — absence of an edge does not mean the call does not exist.
 `-pkg` and `-calls` combine: resolution covers the whole module, the filter
 only narrows the rendered output.
+
+## Exact declaration source: `-def`
+
+`-def` prints the verbatim source of named declarations — functions, methods
+(value or pointer receiver), structs, interfaces, type aliases — including
+their doc comments, sliced byte-for-byte from the original file. Use it
+instead of `cat`/`sed` when you need one declaration, not a whole file.
+
+Name forms: `Tree` (bare name), `callRecorder.edge` or
+`(*callRecorder).edge` (method; the receiver is normalized),
+`internal/symtree.Tree` (package-qualified). Comma-separated lists extract
+several symbols at once; `-pkg` and `-with-tests` filter as usual. A missing
+symbol is reported on stderr and exits 1.
+
+```sh
+symtree -def Tree .
+symtree -def Extract,callRecorder.edge .
+symtree -def internal/symtree.Tree -json .
+```
+
+Real output (this repo):
+
+````markdown
+## internal/symtree.Tree — internal/symtree/symtree.go:62-72
+
+```go
+// Tree is the extraction result for one codebase.
+type Tree struct {
+	// Root is the absolute path of the scanned directory.
+	Root string
+	// Generated is the scan timestamp (UTC).
+	Generated time.Time
+	// Packages lists packages with at least one symbol, sorted by path.
+	Packages []Package
+	// Warnings collects per-file read and parse failures.
+	Warnings []Warning
+}
+```
+````
+
+With `-json` the same data is emitted as a list of objects carrying `pkg`,
+`kind`, `name`, `file`, `start_line`, `end_line`, and `source`.
+
+## LSP navigation: `-impl`, `-refs`, `-warmup`
+
+Interface dispatch is invisible to pure `go/ast`: the tree cannot tell which
+concrete type backs an interface value. The LSP modes close that gap by
+querying a local [gopls](https://github.com/golang/tools/tree/master/gopls)
+over JSON-RPC 2.0 (stdio) through `internal/lspclient` — still zero module
+dependencies, standard library only.
+
+**gopls is required ONLY for `-impl`, `-refs`, and `-warmup`.** Every other
+mode (`-def`, `-pkgs`, `-calls`, `-callers`, `-mermaid`, `-json`, plain tree)
+runs on `go/ast` alone and never spawns a subprocess. If gopls is missing,
+the LSP modes fail fast with:
+
+```
+symtree: gopls not found in PATH; required for -impl, -refs, and -warmup
+```
+
+Install gopls once if you need those modes:
+
+```sh
+go install golang.org/x/tools/gopls@latest
+```
+
+By default the modes talk to a shared background daemon (`gopls
+-remote=auto serve`), so the workspace index stays warm between CLI calls.
+`-lsp-direct` runs `gopls serve` without the daemon — for strict sandboxes
+where background processes or Unix sockets are not allowed.
+
+### `-impl` — who implements this interface
+
+```sh
+symtree -impl Store bench/testdata/fixture
+```
+
+Real output:
+
+```markdown
+## implementations of Store (store/store.go:11)
+
+- `type MemStore struct {` — store/store.go:20
+```
+
+### `-refs` — every use site of a symbol
+
+```sh
+symtree -refs Tree .
+```
+
+Real output (truncated):
+
+```markdown
+## references to Tree (internal/symtree/symtree.go:63)
+
+- `internal/symtree/calls.go:200` — `func (r *callRecorder) resolve(tree *Tree) {`
+- `internal/symtree/render.go:23` — `func (t *Tree) Markdown(w io.Writer) {`
+- `internal/symtree/render.go:99` — `func (t *Tree) Mermaid(w io.Writer) {`
+...
+```
+
+`-impl` and `-refs` accept the same name forms as `-def`, honor `-pkg` and
+`-with-tests` as resolution filters, and support `-json`
+(`target` + `locations[]` with `file`, `line`, `col`, `snippet`).
+
+### `-warmup` — pre-warm the daemon at session start
+
+```sh
+symtree -warmup .
+```
+
+```
+gopls warmed up for . in 200ms
+```
+
+Run it once at the beginning of an agent session (or before a burst of
+`-impl`/`-refs` queries): the first LSP call then hits a warm index instead
+of paying cold-start indexing cost.
+
+## Project diagram
+
+How a package flows through symtree, shown on the benchmark fixture's
+`store` package (`interface Store` with one implementation, `MemStore`):
+
+```mermaid
+flowchart TD
+    subgraph PKG["Example package: store"]
+        STORE["interface Store — store/store.go:11"]
+        MEM["type MemStore struct — store/store.go:20"]
+    end
+
+    PKG --> SYM["symtree"]
+
+    subgraph AST["AST engine — go/ast, no subprocesses"]
+        TREE["symbol tree: signatures, file:line, stubs, call edges"]
+    end
+
+    subgraph LSP["LSP engine — gopls via internal/lspclient, JSON-RPC over stdio"]
+        IMPL["-impl: implementations of Store -> MemStore"]
+        REFS["-refs: every use site of Store.Get"]
+        WARM["-warmup: pre-warm the gopls daemon"]
+    end
+
+    SYM --> AST
+    SYM --> LSP
+
+    TREE --> DEF["-def: exact declaration source"]
+    TREE --> GRAPHS["-pkgs / -calls / -callers / -mermaid / -json"]
+```
+
+The agent gets from each engine: precise declaration source and a call graph
+from the AST side; concrete implementations and reference sites (including
+interface dispatch) from the LSP side.
+
+## Version
+
+`make build` stamps the binary with the current git description:
+
+```sh
+make build
+./bin/symtree -version   # e.g. "symtree v0.1.0"
+```
+
+The stamp comes from `git describe --tags --always --dirty` injected via
+`-ldflags -X` into `internal/version.Version` (see the `LDFLAGS` variable in
+the Makefile). Unstamped builds — plain `go build`, `go install`, or a tree
+outside git — report `dev`. Releases are tagged `vX.Y.Z`, so
+`go install github.com/matvievsky/symtree/cmd/symtree@latest` now resolves
+to a real version.
 
 ## Hermes Agent skill
 
@@ -252,6 +434,8 @@ A commit or push that regresses the benchmarks fails the hook.
 cmd/symtree/       CLI entry point (stdlib flag only)
 cmd/symtree-eval/  optional LLM evaluation harness (separate binary)
 internal/symtree/  extraction + rendering library, with unit tests
+internal/lspclient/ gopls JSON-RPC client for -impl / -refs / -warmup
+internal/version/  build-time version stamp (ldflags)
 bench/             benchmarks, fixture generator, checked-in fixture
 eval/testdata/     dedicated eval corpus (call-graph scenarios)
 skills/symtree/    Hermes Agent skill (installable)
