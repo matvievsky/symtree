@@ -8,7 +8,7 @@ platforms: [linux, macos]
 metadata:
   hermes:
     tags: [Go, AST, codebase, symbols, call-graph, delegation]
-    related_skills: []
+    related_skills: [symtree-harness]
 ---
 
 # Symtree Skill
@@ -23,6 +23,11 @@ modifies the analyzed code, and the tool itself has zero module dependencies.
 `find`, `ls -R`, or bulk `.go` file reads. Run `symtree` first — it is the exact,
 cheap first step. Models reach for grep and whole-file reads out of habit; resist
 it.
+
+**Companion skill:** `symtree-harness` — the orchestration harness for
+multi-step tasks (planning, slicing, delegating to subagents, review gates).
+This skill is the single source of truth for the symtree interface; the
+harness references it instead of restating flags.
 
 ## When to Use
 

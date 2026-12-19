@@ -1,0 +1,114 @@
+---
+name: symtree-harness
+description: "Orchestration harness for multi-step Go tasks: the coordinator slices work via symtree metadata, delegates to sterile subagents with Context Packs, and runs a two-stage review gate. Use when planning, implementing, or refactoring work that must be split across subagents (Hermes delegate_task, Claude Code subagents, OpenAI Codex)."
+version: 0.1.0
+author: Alexey Matvievsky (matvievsky), Hermes Agent
+license: MIT
+platforms: [linux, macos]
+metadata:
+  hermes:
+    tags: [Go, orchestration, delegation, subagents, planning, review]
+    related_skills: [symtree]
+---
+
+# Symtree Harness
+
+Orchestration procedure for strict subagent execution on Go repos. The
+coordinator plans, slices, delegates, and reviews — it never implements.
+The tool interface (every symtree flag, output format, limits) lives in one
+place: the `symtree` skill (`skills/symtree/SKILL.md`) — the single source
+of truth. This skill is process only: when, why, and in what order to call
+symtree. Never restate flag semantics here; link to the symtree skill.
+
+## Roles
+
+- **Coordinator (this session):** dispatcher living only at metadata level.
+- **Worker subagents (`delegate_task`):** fresh sterile contexts, one
+  self-contained Context Pack each, one compressed report back.
+- **Reviewer subagent:** clean context, never the implementer.
+
+## Coordinator Isolation (hard rules)
+
+- Any task touching logic or >1 edit: no write/edit/patch calls, no
+  `cat`/`read` of full sources, no implementation detail in the coordinator
+  window.
+- Plan and slice exclusively on symtree metadata: `-pkgs`, `-calls -pkg`,
+  `-callers`, `-impl`, `-refs`; build briefs with `-def`.
+- Workers never receive coordinator chat history or planning skills — only
+  the Context Pack below.
+- Workers return ≤10 lines: changed files, symbols added/changed, test
+  command result. Nothing else.
+- The implementer never reviews its own work. The gate runs on symtree
+  slices by the coordinator, or via a separate clean reviewer subagent.
+
+## Measure Before Slicing
+
+1. `symtree -warmup .` once per session, before any `-impl`/`-refs`.
+2. Read the `~N tokens` budget line in the header of
+   `symtree -calls -pkg <target> .` — that is the slice weight.
+3. Per-subagent budget: ≤3,000 tokens of input code/signatures for local or
+   small models (e.g. Qwen); ≤12,000 for cloud models.
+4. Over budget → split further by subpackage or by independent branches of
+   the call graph; `-callers` shows the coupling that forces the split.
+
+## Contract-First & Blast Radius
+
+Before touching an interface or public signature:
+
+1. `symtree -impl <Iface> .` and `symtree -refs <Sym> .` — recover the full
+   blast radius; interface dispatch is invisible to plain grep.
+2. Contracts affected → task #1 changes ONLY the interface/types file.
+3. Only after #1 lands: parallel subagents update implementations and call
+   sites, one per disjoint file set.
+
+## Stop-and-Split Triggers
+
+Split the task further when any fires:
+
+- The subtask title contains "and" — two tasks in disguise; split.
+- Two parallel subagents would touch the same file — not parallel.
+- Acceptance criteria exceed 3, or are not machine-checkable.
+- The slice header shows ~N tokens above the model budget.
+- A worker reports BLOCKED, or its diff touches files outside the brief.
+
+## Context Pack Template (delegate_task prompt)
+
+Pack exactly four blocks — nothing from your own history:
+
+```
+Objective & Constraints: <one atomic goal>. Invariants: Go stdlib only,
+zero module dependencies; do not touch files outside <list>.
+
+Package Map:
+<paste symtree -calls -pkg <pkg> . output — signatures only>
+
+Exact Target Source:
+<paste symtree -def <SymA,SymB> . output verbatim; for refactors add the
+exact call-site lines from symtree -refs <Sym> .>
+
+Verification & Output: run `go test -race ./... && make fmt vet` (or the
+repo's focused command). Return ≤10 lines: changed files, symbols
+added/changed, test result, any STUB left. No prose, no history.
+```
+
+## Two-Stage Review Gate (after every worker)
+
+Stage 1 — Spec Compliance (was what was ordered done?):
+
+- `git diff --stat` + `symtree -pkg <changed_pkg> .` vs the brief: no extra
+  files, no foreign packages touched, all target symbols present.
+- Fail → dispatch a fix subagent with the specific gap. Never fix inline.
+
+Stage 2 — Code Quality & Invariants (was it done well?):
+
+- `symtree -calls -pkg <changed_pkg> .` — no leftover STUB markers
+  (panic/todo/nobod), no new cross-package dependencies.
+- `symtree -def <ChangedSymbols> .` — targeted look at changed functions.
+- `go test -race ./...` and `make fmt vet` green.
+- Fail → fix subagent or fresh reviewer; re-run both stages. No self-review.
+
+## Loop
+
+Plan → measure → dispatch one worker → gate → next. Sequential unless file
+sets are disjoint. After each accepted task, regenerate the symtree slice
+for the next one — the tree is derived state, never stale.
