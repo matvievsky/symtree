@@ -16,10 +16,20 @@
 //	-pkgs         emit a package summary (symbol/type/stub counts), no signatures
 //	-def          extract the source of named declarations (comma-separated;
 //	            e.g. -def Extract,callRecorder.edge,internal/symtree.Extract)
+//	-impl         list implementations of a named symbol via gopls LSP
+//	-refs         list references to a named symbol via gopls LSP
+//	-warmup       warm up the gopls workspace index and exit
+//	-lsp-direct   run "gopls serve" directly instead of via the shared daemon
 //
 // Output modes are exclusive; when more than one is set -def wins, otherwise
 // the first of -mermaid, -callers, -pkgs, -json wins, otherwise markdown is
 // emitted.
+//
+// The LSP modes (-impl, -refs, -warmup) are mutually exclusive with each
+// other and with every AST mode above; -json is an output modifier for them
+// and -pkg/-with-tests are resolution filters they share with the AST modes.
+// They require gopls on PATH; every other mode is pure go/ast and never
+// spawns a process.
 //
 // Output is organized by package: types (struct/interface with members) and
 // funcs/methods (full signatures), each with file:line, exported flag, build
@@ -28,11 +38,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
+	"github.com/matvievsky/symtree/internal/lspclient"
 	"github.com/matvievsky/symtree/internal/symtree"
 )
 
@@ -45,11 +58,67 @@ func main() {
 	asCallers := flag.Bool("callers", false, "emit a reverse call index, callee -> callers (implies -calls)")
 	pkgSummary := flag.Bool("pkgs", false, "emit a package summary (symbol/type/stub counts), no signatures")
 	defNames := flag.String("def", "", "extract the source of named declarations (comma-separated list)")
+	implSymbol := flag.String("impl", "", "list implementations of a named symbol (gopls LSP)")
+	refsSymbol := flag.String("refs", "", "list references to a named symbol (gopls LSP)")
+	warmupFlag := flag.Bool("warmup", false, "warm up the gopls workspace index and exit")
+	lspDirect := flag.Bool("lsp-direct", false, "run gopls serve directly instead of via the shared daemon")
 	flag.Parse()
 
 	root := flag.Arg(0)
 	if root == "" {
 		root = "."
+	}
+
+	// LSP navigation modes are exclusive of each other and of the AST
+	// modes; a conflict is an error, never a silent priority rule.
+	lspModes := []string{}
+	if strings.TrimSpace(*implSymbol) != "" {
+		lspModes = append(lspModes, "-impl")
+	}
+	if strings.TrimSpace(*refsSymbol) != "" {
+		lspModes = append(lspModes, "-refs")
+	}
+	if *warmupFlag {
+		lspModes = append(lspModes, "-warmup")
+	}
+	if len(lspModes) > 0 || *lspDirect {
+		if len(lspModes) > 1 {
+			fmt.Fprintf(os.Stderr, "symtree: %s are mutually exclusive\n", strings.Join(lspModes, ", "))
+			os.Exit(1)
+		}
+		var astModes []string
+		if strings.TrimSpace(*defNames) != "" {
+			astModes = append(astModes, "-def")
+		}
+		if *withCalls {
+			astModes = append(astModes, "-calls")
+		}
+		if *asMermaid {
+			astModes = append(astModes, "-mermaid")
+		}
+		if *asCallers {
+			astModes = append(astModes, "-callers")
+		}
+		if *pkgSummary {
+			astModes = append(astModes, "-pkgs")
+		}
+		if len(astModes) > 0 {
+			fmt.Fprintf(os.Stderr, "symtree: LSP mode %s cannot be combined with AST mode(s) %s\n", lspModes[0], strings.Join(astModes, ", "))
+			os.Exit(1)
+		}
+		if len(lspModes) == 0 {
+			fmt.Fprintln(os.Stderr, "symtree: -lsp-direct requires -impl, -refs, or -warmup")
+			os.Exit(1)
+		}
+		symbol := *implSymbol
+		if symbol == "" {
+			symbol = *refsSymbol
+		}
+		runLSPMode(root, lspModes[0], strings.TrimSpace(symbol), *lspDirect, *asJSON, symtree.Options{
+			IncludeTests: *withTests,
+			PkgFilter:    *pkgFilter,
+		})
+		return
 	}
 
 	if strings.TrimSpace(*defNames) != "" {
@@ -115,4 +184,49 @@ func main() {
 	default:
 		tree.Markdown(os.Stdout)
 	}
+}
+
+// runLSPMode executes one gopls-backed navigation mode and exits on error.
+// -impl and -refs resolve the target symbol with the -def matcher before
+// spawning gopls, so name errors surface without starting a process.
+func runLSPMode(root, mode, symbol string, direct, asJSON bool, resolve symtree.Options) {
+	client := lspclient.Options{
+		RootDir: root,
+		Direct:  direct,
+		// gopls's stderr stays discarded: it logs session teardown noise
+		// ("remote disconnected", log messages) that would pollute CLI
+		// output. Real failures surface as client errors.
+	}
+	ctx := context.Background()
+	switch mode {
+	case "-warmup":
+		d, err := lspclient.Warmup(ctx, client)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("gopls warmed up for %s in %s\n", root, d.Round(100*time.Millisecond))
+	case "-impl":
+		res, err := lspclient.Implementations(ctx, client, resolve, symbol)
+		writeNav(res, asJSON, err)
+	case "-refs":
+		res, err := lspclient.References(ctx, client, resolve, symbol)
+		writeNav(res, asJSON, err)
+	}
+}
+
+// writeNav renders a navigation result, or reports the error and exits 1.
+func writeNav(res *lspclient.NavResult, asJSON bool, err error) {
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
+		os.Exit(1)
+	}
+	if asJSON {
+		if err := res.JSON(os.Stdout); err != nil {
+			fmt.Fprintf(os.Stderr, "symtree: json: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+	res.Markdown(os.Stdout)
 }
