@@ -14,9 +14,12 @@
 //	-mermaid      emit the resolved call graph as a mermaid flowchart (implies -calls)
 //	-callers      emit a reverse call index, callee -> callers (implies -calls)
 //	-pkgs         emit a package summary (symbol/type/stub counts), no signatures
+//	-def          extract the source of named declarations (comma-separated;
+//	            e.g. -def Extract,callRecorder.edge,internal/symtree.Extract)
 //
-// Output modes are exclusive; when more than one is set the first of
-// -mermaid, -callers, -pkgs, -json wins, otherwise markdown is emitted.
+// Output modes are exclusive; when more than one is set -def wins, otherwise
+// the first of -mermaid, -callers, -pkgs, -json wins, otherwise markdown is
+// emitted.
 //
 // Output is organized by package: types (struct/interface with members) and
 // funcs/methods (full signatures), each with file:line, exported flag, build
@@ -28,6 +31,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/matvievsky/symtree/internal/symtree"
 )
@@ -40,12 +44,49 @@ func main() {
 	asMermaid := flag.Bool("mermaid", false, "emit the call graph as a mermaid flowchart (implies -calls)")
 	asCallers := flag.Bool("callers", false, "emit a reverse call index, callee -> callers (implies -calls)")
 	pkgSummary := flag.Bool("pkgs", false, "emit a package summary (symbol/type/stub counts), no signatures")
+	defNames := flag.String("def", "", "extract the source of named declarations (comma-separated list)")
 	flag.Parse()
 
 	root := flag.Arg(0)
 	if root == "" {
 		root = "."
 	}
+
+	if strings.TrimSpace(*defNames) != "" {
+		var names []string
+		for _, n := range strings.Split(*defNames, ",") {
+			if n = strings.TrimSpace(n); n != "" {
+				names = append(names, n)
+			}
+		}
+		defs, derr := symtree.Defs(root, symtree.Options{
+			IncludeTests: *withTests,
+			PkgFilter:    *pkgFilter,
+		}, names)
+		if derr != nil {
+			fmt.Fprintf(os.Stderr, "symtree: def: %v\n", derr)
+			os.Exit(1)
+		}
+		for _, w := range defs.Warnings {
+			fmt.Fprintf(os.Stderr, "symtree: parse %s: %v\n", w.File, w.Err)
+		}
+		if *asJSON {
+			if err := defs.JSON(os.Stdout); err != nil {
+				fmt.Fprintf(os.Stderr, "symtree: json: %v\n", err)
+				os.Exit(1)
+			}
+		} else {
+			defs.Markdown(os.Stdout)
+		}
+		for _, m := range defs.Missing {
+			fmt.Fprintf(os.Stderr, "symtree: def: symbol %q not found\n", m)
+		}
+		if len(defs.Missing) > 0 {
+			os.Exit(1)
+		}
+		return
+	}
+
 	tree, err := symtree.Extract(root, symtree.Options{
 		IncludeTests: *withTests,
 		PkgFilter:    *pkgFilter,
