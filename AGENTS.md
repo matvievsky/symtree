@@ -2,7 +2,9 @@
 
 Guidance for coding agents (and humans) working on this repository. symtree is a
 read-only Go codebase mapper: `go/ast` in, markdown / JSON / mermaid out. It
-never builds, runs, or modifies the code it analyzes.
+never builds, runs, or modifies the code it analyzes. LSP navigation (`-impl`,
+`-refs`, `-warmup`) shells out to `gopls` as a read-only analyzer; every other
+mode is pure `go/ast`.
 
 ## Explore first, read later
 
@@ -27,6 +29,13 @@ slice runs past ~300 lines, narrow it with `-pkg` rather than reading it whole.
 - Slice one package → `symtree -pkg internal/symtree .`
 - What calls X → `symtree -callers .`
 - Call graph diagram → `symtree -mermaid .`
+- Read one declaration exactly → `symtree -def Symbol .` — instead of
+  `cat`/`sed` on the file
+- What implements interface X → `symtree -impl X .` (needs gopls) — instead of
+  grepping for the type name
+- Where is X used → `symtree -refs X .` (needs gopls) — instead of grep;
+  includes interface-typed call sites
+- Warm the gopls index at session start → `symtree -warmup .`
 - Find unfinished work → `symtree . | grep STUB`
 
 ## Develop
@@ -49,7 +58,8 @@ make bench-fast  # quick benchmark subset (also the pre-commit hook)
 ## Invariants — do not break
 
 - **Zero module dependencies.** Standard library only. No new third-party
-  imports; `go.mod` stays dependency-free.
+  imports; `go.mod` stays dependency-free. `gopls` is an external binary on
+  PATH, not a module dependency.
 - **Deterministic output.** Same tree in, byte-identical output out. Sort maps
   before rendering; never iterate a map in render order. Mermaid mode is tested
   for byte-identity across runs.
@@ -57,5 +67,6 @@ make bench-fast  # quick benchmark subset (also the pre-commit hook)
   Hermes skill and the eval harness. `TestMarkdownGolden` pins the markdown;
   update it deliberately and keep new formats additive.
 - **Read-only.** symtree inspects via `go/ast`; it must never build, run, write,
-  or modify the analyzed code.
+  or modify the analyzed code. LSP modes spawn `gopls`, which only indexes and
+  answers queries — still no building or running of the analyzed code.
 - **English** for code, comments, and CLI strings.
