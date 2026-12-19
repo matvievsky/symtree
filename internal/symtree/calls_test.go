@@ -249,3 +249,122 @@ func User() {
 		t.Errorf("markdown missing the calls line:\n%s", buf.String())
 	}
 }
+
+// graphFixture writes a two-package module where beta.Use calls
+// alpha.Exported, giving exactly one resolvable cross-package call edge.
+func graphFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeFile(t, dir, "go.mod", "module example.com/demo\n\ngo 1.27\n")
+	writeFile(t, dir, "alpha/a.go", "package alpha\n\ntype T struct{}\n\nfunc Exported() {}\n")
+	writeFile(t, dir, "beta/b.go", `package beta
+
+import "example.com/demo/alpha"
+
+func Use() {
+	alpha.Exported()
+}
+`)
+	return dir
+}
+
+func TestMermaidGraph(t *testing.T) {
+	dir := graphFixture(t)
+	tree, err := Extract(dir, Options{WithCalls: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	tree.Mermaid(&buf)
+	// Labels sort to alpha.Exported=n0, beta.Use=n1; the single edge is
+	// beta.Use --> alpha.Exported.
+	want := "flowchart TD\n" +
+		"  n1[\"beta.Use\"] --> n0[\"alpha.Exported\"]\n"
+	if buf.String() != want {
+		t.Errorf("Mermaid output:\ngot:\n%s\nwant:\n%s", buf.String(), want)
+	}
+}
+
+func TestMermaidDeterministic(t *testing.T) {
+	dir := graphFixture(t)
+	tree, err := Extract(dir, Options{WithCalls: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a, b bytes.Buffer
+	tree.Mermaid(&a)
+	tree.Mermaid(&b)
+	if a.String() != b.String() {
+		t.Errorf("Mermaid not deterministic:\n%s\nvs\n%s", a.String(), b.String())
+	}
+}
+
+func TestMermaidEmpty(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "m/m.go", "package m\n\nfunc Helper() {}\n")
+	tree, err := Extract(dir, Options{WithCalls: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	tree.Mermaid(&buf)
+	if buf.String() != "flowchart TD\n" {
+		t.Errorf("Mermaid with no edges = %q, want %q", buf.String(), "flowchart TD\n")
+	}
+}
+
+func TestCallersReverseIndex(t *testing.T) {
+	dir := graphFixture(t)
+	tree, err := Extract(dir, Options{WithCalls: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	tree.Callers(&buf)
+	if !strings.Contains(buf.String(), "## alpha.Exported\n- beta.Use\n") {
+		t.Errorf("Callers missing the reverse edge:\n%s", buf.String())
+	}
+}
+
+func TestCallersEmpty(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "m/m.go", "package m\n\nfunc Helper() {}\n")
+	tree, err := Extract(dir, Options{WithCalls: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	tree.Callers(&buf)
+	if !strings.Contains(buf.String(), "_no resolved call edges_") {
+		t.Errorf("Callers with no edges should report empty:\n%s", buf.String())
+	}
+}
+
+func TestPkgsSummary(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "alpha/a.go", `package alpha
+
+type T struct{}
+
+func Exported() {}
+
+func Todo() { panic("todo") }
+`)
+	writeFile(t, dir, "beta/b.go", "package beta\n\nfunc Use() {}\n")
+	tree, err := Extract(dir, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	tree.Pkgs(&buf)
+	out := buf.String()
+	for _, want := range []string{
+		"## alpha  (3 symbols · 1 types · 1 stubs)",
+		"## beta  (1 symbols · 0 types · 0 stubs)",
+		"_total: 4 symbols, 1 stubs across 2 packages_",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Pkgs missing %q:\n%s", want, out)
+		}
+	}
+}

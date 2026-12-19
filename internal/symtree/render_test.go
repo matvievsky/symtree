@@ -28,7 +28,7 @@ func Go() {}
 	tree.Markdown(&buf)
 	want := "# symtree — " + dir + `
 
-_` + "generated 2026-01-02T03:04:05Z · read-only go/ast inspection · _test.go excluded unless -with-tests_" + `
+_` + "generated 2026-01-02T03:04:05Z · ~51 tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_" + `
 
 ## m  (2 symbols)
 
