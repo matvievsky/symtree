@@ -95,18 +95,23 @@ added/changed, test result, any STUB left. No prose, no history.
 
 ## Worker Brief Discipline (anti-loop)
 
-Local workers loop on recon (observed: 339 search/read calls vs 9 writes,
-leaving TODO skeletons). Prevent it in the brief:
+Local workers can loop on recon instead of writing code. Prevent it in the
+brief:
 
 - Pre-load every needed signature (`symtree -def` output) into the pack —
   a worker that must search is a worker that will loop.
-- First tool call is `write_file`; no `search_files`/`read_file` beyond the
-  exact anchors named in the brief.
+- First tool call is a code write: `write_file` for a brand-new file,
+  targeted `edit`/`patch` for an existing one — never rewrite a whole file
+  to change a few lines (that clobbers neighbouring functions/imports); no
+  `search_files`/`read_file` beyond the exact anchors named in the brief.
 - Feedback comes only from gate output (compiler/test errors on the build
   host), never from exploration.
 - Name the pattern in the brief: "the urge for «one more check» is the
   loop — write the obvious implementation and flag the gap." A flagged gap
-  costs nothing; a recon loop costs the slice.
+  costs nothing; a recon loop costs the slice. Flagging ≠ a TODO in code:
+  write the obvious working implementation (Stage 2 rejects STUBs) and name
+  the doubtful junction in the ≤10-line report — the coordinator dispatches
+  a pinpoint follow-up task if it matters.
 - Quantified budget: ≤5 reads for the whole task; after that,
   implement-and-flag.
 
