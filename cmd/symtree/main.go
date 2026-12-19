@@ -69,7 +69,7 @@ func main() {
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Printf("symtree %s\n", version.Version)
+		fmt.Printf("symtree %s\n", version.Resolve())
 		return
 	}
 
