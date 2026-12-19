@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, symtree]
     outputs:
       coverage: ${{ steps.coverage.outputs.pct }}
     steps:
@@ -60,7 +60,7 @@ jobs:
         run: make build
 
   lsp-integration:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, symtree]
     steps:
       - uses: actions/checkout@v4
 
@@ -85,7 +85,7 @@ jobs:
   coverage-badge:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, symtree]
     permissions:
       contents: write
     steps:
