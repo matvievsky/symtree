@@ -43,7 +43,8 @@ symtree. Never restate flag semantics here; link to the symtree skill.
 
 ## Measure Before Slicing
 
-1. `symtree -warmup .` once per session, before any `-impl`/`-refs`.
+1. `symtree -warmup .` once per session, only if the task involves
+   interfaces or refactoring (`-impl`/`-refs`); pure-AST tasks skip it.
 2. Read the `~N tokens` budget line in the header of
    `symtree -calls -pkg <target> .` — that is the slice weight.
 3. Per-subagent budget: ≤3,000 tokens of input code/signatures for local or
@@ -76,8 +77,9 @@ Split the task further when any fires:
 Pack exactly four blocks — nothing from your own history:
 
 ```
-Objective & Constraints: <one atomic goal>. Invariants: Go stdlib only,
-zero module dependencies; do not touch files outside <list>.
+Objective & Constraints: <one atomic goal>. Invariants: <project rules,
+e.g. stdlib only / existing interfaces; do not touch files outside
+<list>>.
 
 Package Map:
 <paste symtree -calls -pkg <pkg> . output — signatures only>
