@@ -11,7 +11,7 @@ result is a compact, precise code summary meant to feed LLM agent briefs and
 delegation context instead of reading whole files.
 
 **Design constraints:** single-purpose, deterministic, standard library only
-— zero dependencies (no cobra, no viper). The CLI is `symtree [flags] <dir>`
+— zero dependencies. The CLI is `symtree [flags] <dir>`
 built on the `flag` package. Output format is stable; call edges are
 additive — they appear only with `-calls`.
 
@@ -170,7 +170,7 @@ decoy directories (`vendor/`, `node_modules/`, `.hidden/`, `_private/`,
 The fixture is deliberately declaration-dense (little comment or body
 volume), so 1.6x is a floor, not a typical result — see below.
 
-### Real-world example: canarynet (cnet/ tree)
+### Real-world example
 
 Measured read-only against a real ~89k-line Go codebase:
 
