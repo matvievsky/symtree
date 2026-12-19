@@ -44,6 +44,31 @@ type defQuery struct {
 	name string
 }
 
+// parsedFile is one scanned source together with its parsed AST.
+type parsedFile struct {
+	src  Source
+	fset *token.FileSet
+	f    *ast.File
+}
+
+// parseSources parses every scanned source, returning the files that parsed
+// and a Warning for each file that failed. It is shared by Defs and Resolve
+// so both see identical parse-and-select behavior.
+func parseSources(sources []Source) ([]parsedFile, []Warning) {
+	var files []parsedFile
+	var warnings []Warning
+	for _, src := range sources {
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, src.Path, src.Code, parser.ParseComments)
+		if err != nil {
+			warnings = append(warnings, Warning{File: src.Path, Err: err})
+			continue
+		}
+		files = append(files, parsedFile{src: src, fset: fset, f: f})
+	}
+	return files, warnings
+}
+
 // Defs extracts the source of the named declarations under dir. Every entry
 // of names is resolved independently (see parseDefName for the accepted
 // forms) and results keep the request order. Files are selected exactly as
@@ -56,21 +81,8 @@ func Defs(dir string, opts Options, names []string) (*DefResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	type parsedFile struct {
-		src  Source
-		fset *token.FileSet
-		f    *ast.File
-	}
-	var files []parsedFile
-	for _, src := range sources {
-		fset := token.NewFileSet()
-		f, perr := parser.ParseFile(fset, src.Path, src.Code, parser.ParseComments)
-		if perr != nil {
-			warnings = append(warnings, Warning{File: src.Path, Err: perr})
-			continue
-		}
-		files = append(files, parsedFile{src: src, fset: fset, f: f})
-	}
+	files, parseWarnings := parseSources(sources)
+	warnings = append(warnings, parseWarnings...)
 	res := &DefResult{Warnings: warnings}
 	find := func(q defQuery) []DefSpec {
 		var matches []DefSpec
@@ -175,14 +187,7 @@ func matchDefs(fset *token.FileSet, src Source, f *ast.File, q defQuery) []DefSp
 			if d.Name.Name != q.name || !recvMatches(d.Recv, q.recv) {
 				continue
 			}
-			name := d.Name.Name
-			if base := recvBase(d.Recv); base != "" {
-				name = base + "." + name
-			}
-			kind := "func"
-			if d.Recv != nil {
-				kind = "method"
-			}
+			kind, name := funcDeclIdent(d)
 			if spec, ok := defFromNode(fset, src, d.Doc, d, kind, name); ok {
 				out = append(out, spec)
 			}
@@ -240,6 +245,21 @@ func recvBase(recv *ast.FieldList) string {
 		return id.Name
 	}
 	return ""
+}
+
+// funcDeclIdent classifies a function declaration the way both -def and
+// Resolve report it: "func" or "method", plus the receiver-qualified name
+// ("Store.Get" for a method on Store). An unnamed or generic receiver yields
+// the bare function name.
+func funcDeclIdent(d *ast.FuncDecl) (kind, qualified string) {
+	kind, qualified = "func", d.Name.Name
+	if d.Recv != nil {
+		kind = "method"
+		if base := recvBase(d.Recv); base != "" {
+			qualified = base + "." + d.Name.Name
+		}
+	}
+	return kind, qualified
 }
 
 // typeKind classifies a type spec the same way Symbol.Kind does.

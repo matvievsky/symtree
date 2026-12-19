@@ -93,10 +93,7 @@ func navigate(ctx context.Context, client Options, resolve symtree.Options, symb
 	if err != nil {
 		return nil, err
 	}
-	uri, err := fileURI(sym.Path)
-	if err != nil {
-		return nil, err
-	}
+	uri := fileURI(sym.Path)
 	// LSP positions are 0-based and counted in UTF-16 code units; the
 	// resolver reports a 1-based byte column.
 	params := map[string]any{

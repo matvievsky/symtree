@@ -369,17 +369,17 @@ func TestModuleRoot(t *testing.T) {
 	if err := os.MkdirAll(child, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ModuleRoot(child)
+	got, err := moduleRoot(child)
 	if err != nil {
-		t.Fatalf("ModuleRoot: %v", err)
+		t.Fatalf("moduleRoot: %v", err)
 	}
 	want, _ := filepath.Abs(root)
 	if got != want {
-		t.Fatalf("ModuleRoot(%s) = %s, want %s", child, got, want)
+		t.Fatalf("moduleRoot(%s) = %s, want %s", child, got, want)
 	}
 
 	bare := t.TempDir()
-	if _, err := ModuleRoot(bare); err == nil || !strings.Contains(err.Error(), "no go.mod") {
+	if _, err := moduleRoot(bare); err == nil || !strings.Contains(err.Error(), "no go.mod") {
 		t.Fatalf("error = %v, want a no-go.mod error", err)
 	}
 }

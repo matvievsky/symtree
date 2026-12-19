@@ -126,3 +126,20 @@ func TestResolveNotFound(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+// TestResolveSkipsUnparseable checks the documented behavior that a file
+// failing to parse is skipped, not treated as a resolution failure: the
+// symbol is still found in the file that does parse.
+func TestResolveSkipsUnparseable(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "go.mod", "module example.test\n\ngo 1.27\n")
+	writeFile(t, dir, "a/broken.go", "package a\n\ntype Store interface { Get( ")
+	writeFile(t, dir, "a/store.go", "package a\n\n// Store does things.\ntype Store interface {\n	Get(key string) (string, bool)\n}\n")
+	r, err := Resolve(dir, Options{PkgFilter: "a"}, "Store")
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if r.Kind != "interface" || r.Line != 4 {
+		t.Fatalf("got %+v", r)
+	}
+}

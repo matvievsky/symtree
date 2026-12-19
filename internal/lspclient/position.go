@@ -37,10 +37,11 @@ func UTF16Column(line []byte, byteOffset int) int {
 	return units
 }
 
-// fileURI builds the file:// URI for an absolute path.
-func fileURI(path string) (string, error) {
+// fileURI builds the file:// URI for an absolute path. url.URL.String never
+// fails, so there is no error to return.
+func fileURI(path string) string {
 	u := &url.URL{Scheme: "file", Path: path}
-	return u.String(), nil
+	return u.String()
 }
 
 // uriPath converts a file:// URI back to an absolute filesystem path.

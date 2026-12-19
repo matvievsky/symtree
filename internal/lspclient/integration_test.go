@@ -98,7 +98,7 @@ func TestIntegrationReferences(t *testing.T) {
 func TestIntegrationSmokeRepoRoot(t *testing.T) {
 	requireGopls(t)
 	const root = "../.."
-	if _, err := ModuleRoot(root); err != nil {
+	if _, err := moduleRoot(root); err != nil {
 		t.Fatalf("repo root is not a module: %v", err)
 	}
 	res, err := References(context.Background(),

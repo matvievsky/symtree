@@ -3,7 +3,6 @@ package symtree
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strings"
@@ -39,18 +38,16 @@ func Resolve(dir string, opts Options, name string) (*ResolvedSymbol, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Parse once up front; files that fail to parse are skipped here
+	// (they are not resolution failures, and Defs reports them separately).
+	files, _ := parseSources(sources)
 	var matches []ResolvedSymbol
 	collect := func(q defQuery) {
-		for _, src := range sources {
-			if q.pkg != "" && src.Pkg != q.pkg {
+		for _, pf := range files {
+			if q.pkg != "" && pf.src.Pkg != q.pkg {
 				continue
 			}
-			fset := token.NewFileSet()
-			f, perr := parser.ParseFile(fset, src.Path, src.Code, parser.ParseComments)
-			if perr != nil {
-				continue // parse failures are not resolution failures here
-			}
-			matches = append(matches, matchResolve(fset, src, f, q)...)
+			matches = append(matches, matchResolve(pf.fset, pf.src, pf.f, q)...)
 		}
 	}
 	collect(q)
@@ -100,14 +97,7 @@ func matchResolve(fset *token.FileSet, src Source, f *ast.File, q defQuery) []Re
 			if d.Name.Name != q.name || !recvMatches(d.Recv, q.recv) {
 				continue
 			}
-			kind := "func"
-			qualified := d.Name.Name
-			if d.Recv != nil {
-				kind = "method"
-				if base := recvBase(d.Recv); base != "" {
-					qualified = base + "." + d.Name.Name
-				}
-			}
+			kind, qualified := funcDeclIdent(d)
 			out = append(out, resolvedIdent(fset, src, d.Name, kind, qualified))
 		case *ast.GenDecl:
 			if d.Tok != token.TYPE {

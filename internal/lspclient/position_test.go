@@ -51,10 +51,7 @@ func TestUTF16ColumnClamps(t *testing.T) {
 
 func TestFileURIRoundTrip(t *testing.T) {
 	for _, path := range []string{"/a/b/c.go", "/a b/в.go", "/таб/файл.go"} {
-		uri, err := fileURI(path)
-		if err != nil {
-			t.Fatalf("fileURI(%q): %v", path, err)
-		}
+		uri := fileURI(path)
 		got, err := uriPath(uri)
 		if err != nil {
 			t.Fatalf("uriPath(%q): %v", uri, err)
@@ -68,5 +65,26 @@ func TestFileURIRoundTrip(t *testing.T) {
 func TestURIPathRejectsForeignScheme(t *testing.T) {
 	if _, err := uriPath("https://example.com/x.go"); err == nil {
 		t.Fatal("want error for non-file scheme")
+	}
+}
+
+// TestUTF16ColumnInvalidBytes checks that invalid UTF-8 bytes each count as
+// one unit without desynchronizing from the caller's byte offset.
+func TestUTF16ColumnInvalidBytes(t *testing.T) {
+	// "a" + invalid byte + "b" + emoji (2 units) + "c"
+	line := []byte("a\xffb\U0001F600c")
+	for _, tc := range []struct {
+		offset, want int
+	}{
+		{0, 0},
+		{1, 1}, // past "a", before the invalid byte
+		{2, 2}, // invalid byte counted as one unit
+		{3, 3},
+		{7, 5}, // through the emoji surrogate pair
+		{8, 6}, // whole line
+	} {
+		if got := UTF16Column(line, tc.offset); got != tc.want {
+			t.Fatalf("offset %d: got %d, want %d", tc.offset, got, tc.want)
+		}
 	}
 }

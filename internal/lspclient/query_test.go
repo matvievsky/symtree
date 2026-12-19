@@ -15,10 +15,7 @@ func TestParseLocationsLocationAndLink(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "mem.go"), []byte(code), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	uri, err := fileURI(filepath.Join(dir, "mem.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	uri := fileURI(filepath.Join(dir, "mem.go"))
 	result := json.RawMessage(fmt.Sprintf(`[`+
 		// Plain Location.
 		`{"uri":%q,"range":{"start":{"line":2,"character":5},"end":{"line":2,"character":14}}},`+
@@ -50,10 +47,7 @@ func TestParseLocationsTargetRangeFallback(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "x.go"), []byte("package p\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	uri, err := fileURI(filepath.Join(dir, "x.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	uri := fileURI(filepath.Join(dir, "x.go"))
 	result := json.RawMessage(fmt.Sprintf(
 		`[{"targetUri":%q,"targetRange":{"start":{"line":0,"character":3},"end":{"line":0,"character":4}}}]`, uri))
 	locs, err := parseLocations(result, dir)
@@ -92,10 +86,7 @@ func TestParseLocationsOutsideRootStaysAbsolute(t *testing.T) {
 	if err := os.WriteFile(path, []byte("package q\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	uri, err := fileURI(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	uri := fileURI(path)
 	result := json.RawMessage(fmt.Sprintf(
 		`[{"uri":%q,"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}}}]`, uri))
 	locs, err := parseLocations(result, dir)

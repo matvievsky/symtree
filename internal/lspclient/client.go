@@ -67,10 +67,7 @@ func Start(ctx context.Context, opts Options) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	rootURI, err := fileURI(root)
-	if err != nil {
-		return nil, err
-	}
+	rootURI := fileURI(root)
 
 	args := []string{"serve"}
 	if !opts.Direct {
@@ -124,9 +121,6 @@ func moduleRoot(dir string) (string, error) {
 	}
 }
 
-// ModuleRoot exposes the module-root resolution used for the workspace root.
-func ModuleRoot(dir string) (string, error) { return moduleRoot(dir) }
-
 // DidOpen opens a file as an open text document so the server analyzes its
 // current content.
 func (c *Client) DidOpen(ctx context.Context, path string) error {
@@ -134,10 +128,7 @@ func (c *Client) DidOpen(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	uri, err := fileURI(path)
-	if err != nil {
-		return err
-	}
+	uri := fileURI(path)
 	return c.conn.notify("textDocument/didOpen", map[string]any{
 		"textDocument": map[string]any{
 			"uri":        uri,
@@ -151,11 +142,6 @@ func (c *Client) DidOpen(ctx context.Context, path string) error {
 // Request sends a JSON-RPC request and returns the raw result payload.
 func (c *Client) Request(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	return c.conn.request(ctx, method, params)
-}
-
-// Notify sends a JSON-RPC notification (no response expected).
-func (c *Client) Notify(ctx context.Context, method string, params any) error {
-	return c.conn.notify(method, params)
 }
 
 // Close shuts the session down: shutdown request, exit notification, then
@@ -501,12 +487,4 @@ func (c *conn) notify(method string, params any) error {
 		n.Params = p
 	}
 	return c.write(n)
-}
-
-// waitClosed blocks until the reader goroutine exits (bounded).
-func (c *conn) waitClosed(d time.Duration) {
-	select {
-	case <-c.closed:
-	case <-time.After(d):
-	}
 }

@@ -337,3 +337,27 @@ func TestDefsPreservesFormatting(t *testing.T) {
 		t.Error("source is not a verbatim slice of the file")
 	}
 }
+
+// TestDefsParseWarning checks that a file which fails to parse is reported
+// as a warning and does not hide declarations from files that do parse.
+func TestDefsParseWarning(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "demo/broken.go", "package demo\n\nfunc Broken( {")
+	writeFile(t, dir, "demo/good.go", "package demo\n\n// Good is fine.\nfunc Good() {}\n")
+	res, err := Defs(dir, Options{}, []string{"Good"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Found) != 1 || res.Found[0].Name != "Good" {
+		t.Fatalf("found = %+v", res.Found)
+	}
+	var warned bool
+	for _, w := range res.Warnings {
+		if strings.HasSuffix(w.File, "broken.go") {
+			warned = true
+		}
+	}
+	if !warned {
+		t.Errorf("no parse warning for broken.go; warnings = %+v", res.Warnings)
+	}
+}
