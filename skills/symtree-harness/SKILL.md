@@ -93,6 +93,23 @@ repo's focused command). Return ≤10 lines: changed files, symbols
 added/changed, test result, any STUB left. No prose, no history.
 ```
 
+## Worker Brief Discipline (anti-loop)
+
+Local workers loop on recon (observed: 339 search/read calls vs 9 writes,
+leaving TODO skeletons). Prevent it in the brief:
+
+- Pre-load every needed signature (`symtree -def` output) into the pack —
+  a worker that must search is a worker that will loop.
+- First tool call is `write_file`; no `search_files`/`read_file` beyond the
+  exact anchors named in the brief.
+- Feedback comes only from gate output (compiler/test errors on the build
+  host), never from exploration.
+- Name the pattern in the brief: "the urge for «one more check» is the
+  loop — write the obvious implementation and flag the gap." A flagged gap
+  costs nothing; a recon loop costs the slice.
+- Quantified budget: ≤5 reads for the whole task; after that,
+  implement-and-flag.
+
 ## Two-Stage Review Gate (after every worker)
 
 Stage 1 — Spec Compliance (was what was ordered done?):
