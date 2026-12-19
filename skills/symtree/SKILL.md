@@ -50,8 +50,20 @@ it.
 
 ## Install
 
-1. Binary — from the repo checkout:
-   `terminal(command="go build -o symtree ./cmd/symtree", workdir=<repo-checkout>)`
+1. Binary — for the published module prefer `go install` over a manual build;
+   it stamps the module version and lands the binary on PATH
+   (`$(go env GOPATH)/bin`):
+   `go install github.com/matvievsky/symtree/cmd/symtree@latest`
+   - The module proxy can serve a stale cached pseudo-version, so verify the
+     installed build matches the commit you expect before trusting it:
+     `go version -m "$(command -v symtree)" | awk '$1=="mod"{print $3}'`
+     must end with the `git rev-parse HEAD` prefix. If stale, force a direct
+     fetch: `GOPRIVATE=*** go install ...@latest`.
+   - Exactly one `symtree` must resolve on PATH: a stale manual copy in an
+     earlier-PATH dir (e.g. `~/.local/bin`) shadows `$(go env GOPATH)/bin` —
+     delete it so the `go install` build wins.
+   - Fall back to `go build -o symtree ./cmd/symtree` (workdir=repo checkout)
+     only when the module is not fetchable or you need an unpushed local build.
 2. Skill — copy this `skills/symtree/` directory into the agent skills
    directory under its category subdirectory (e.g.
    `~/.hermes/skills/software-development/symtree/`) so the agent loads it.
