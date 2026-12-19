@@ -20,10 +20,12 @@
 //	-refs         list references to a named symbol via gopls LSP
 //	-warmup       warm up the gopls workspace index and exit
 //	-lsp-direct   run "gopls serve" directly instead of via the shared daemon
+//	-version      print the version and exit
 //
 // Output modes are exclusive; when more than one is set -def wins, otherwise
 // the first of -mermaid, -callers, -pkgs, -json wins, otherwise markdown is
-// emitted.
+// emitted. -version prints "symtree <version>" and exits without running any
+// other mode.
 //
 // The LSP modes (-impl, -refs, -warmup) are mutually exclusive with each
 // other and with every AST mode above; -json is an output modifier for them
@@ -47,6 +49,7 @@ import (
 
 	"github.com/matvievsky/symtree/internal/lspclient"
 	"github.com/matvievsky/symtree/internal/symtree"
+	"github.com/matvievsky/symtree/internal/version"
 )
 
 func main() {
@@ -62,7 +65,13 @@ func main() {
 	refsSymbol := flag.String("refs", "", "list references to a named symbol (gopls LSP)")
 	warmupFlag := flag.Bool("warmup", false, "warm up the gopls workspace index and exit")
 	lspDirect := flag.Bool("lsp-direct", false, "run gopls serve directly instead of via the shared daemon")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("symtree %s\n", version.Version)
+		return
+	}
 
 	root := flag.Arg(0)
 	if root == "" {

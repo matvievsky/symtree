@@ -11,14 +11,19 @@ BENCH   := ./bench
 FIXTURE := bench/testdata/fixture
 CORPUS  := eval/testdata/corpus
 
+# Build-time version stamp for cmd/symtree: the current git tag when the
+# tree is tagged, otherwise the short hash ("dev" outside a git tree).
+VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+LDFLAGS := -X github.com/matvievsky/symtree/internal/version.Version=$(VERSION)
+
 .PHONY: all build test bench bench-fast hooks fixture eval fmt vet clean
 
 all: build
 
 ## build: compile cmd/symtree and cmd/symtree-eval into bin/
 build:
-	$(GO) build -o $(BIN)/symtree ./cmd/symtree
-	$(GO) build -o $(BIN)/symtree-eval ./cmd/symtree-eval
+	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN)/symtree ./cmd/symtree
+	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN)/symtree-eval ./cmd/symtree-eval
 
 ## test: run unit tests
 test:
