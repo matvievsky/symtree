@@ -1,7 +1,7 @@
 ---
 name: symtree
 description: "Map a Go codebase: symbols, signatures, stubs, call edges."
-version: 0.1.0
+version: 0.2.0
 author: Alexey Matvievsky (matvievsky), Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -18,6 +18,11 @@ with exact signatures (methods include their receiver), exported flags, build
 tags, `file:line` locations, stub markers, and optionally statically resolvable
 call edges — through read-only `go/ast` inspection. It never builds, runs, or
 modifies the analyzed code, and the tool itself has zero module dependencies.
+
+**Hard rule — before any reading:** never explore an unfamiliar Go repo with
+`find`, `ls -R`, or bulk `.go` file reads. Run `symtree` first — it is the exact,
+cheap first step. Models reach for grep and whole-file reads out of habit; resist
+it.
 
 ## When to Use
 
@@ -61,24 +66,37 @@ Flags:
 - `-calls` — resolve statically derivable outgoing call edges per
   func/method. Default off; without it the output is byte-identical to the
   historical format.
+- `-mermaid` — emit the resolved call graph as a mermaid flowchart (implies
+  `-calls`). Deterministic: sorted, deduped nodes and edges.
+- `-callers` — emit a reverse call index, callee → sorted unique callers
+  (implies `-calls`); the "what breaks if I change this" view.
+- `-pkgs` — emit a package summary (symbol/type/stub counts), no signatures.
 - `-with-tests` — include `_test.go` files (excluded by default).
 - `-json` — machine-readable output.
 
-## Quick Reference
+Output modes are exclusive; when several are set the first of `-mermaid`,
+`-callers`, `-pkgs`, `-json` wins, otherwise the markdown tree is emitted.
 
-- Full tree: `symtree <repo> > out/proj.md`
-- Package list first (big repos): `grep '^## ' out/proj.md` — inventory the
-  packages before slicing. A full-module tree runs to hundreds of KB, too much
-  for one prompt; narrow with `-pkg`, then add `-calls` for the slice.
-- Brief-sized slice: `symtree -pkg internal/client <repo>`
-- Call graph: `symtree -calls <repo> > out/proj.md`
-- Who calls X: `grep -n 'X\.Method' out/proj.md` (or the func name) — callers
-  list the edge inside their own `calls:` line.
-- What does X call: read X's symbol line's `calls:` entry.
-- One symbol: `grep -n '<Symbol>' out/proj.md`
+## Task → Command
+
+Ready recipes per intent — reach for these instead of re-deriving flags:
+
+- Understand project structure → `symtree .` (then `grep '^## ' out/proj.md`
+  for the package inventory)
+- Package map of a big repo → `symtree -pkgs .`
+- Brief-sized slice for a delegate → `symtree -pkg internal/client .`
+- What does X call / trace a flow → `symtree -calls -pkg <target> .`
+- What breaks if I change X (reverse) → `symtree -callers .` then grep the
+  callee; or `grep -n 'X\.Method' out/proj.md` on a cached tree
+- Call graph as a diagram → `symtree -mermaid -pkg <target> .`
+- Find unfinished work → `symtree . | grep STUB`
+- One symbol's signature → `symtree -pkg <p> . | grep '<Symbol>'`
 
 ## Output Format
 
+- The markdown header carries the root path, a generated timestamp, and a rough
+  token-budget estimate (`~N tokens` or `~N.Nk tokens`, body bytes / 4) — check
+  it before feeding a slice to a subagent.
 - `## <pkg>` section per package, then `### types` and `### funcs/methods`.
 - Symbol line: `signature` — `file:line` · exported marker · STUB marker.
   Method signatures include the receiver: `func (s *Store) Flush() error`.
@@ -105,7 +123,8 @@ Flags:
   with gopls.
 - `-pkg` and `-calls` combine: resolution covers every package of the module;
   the filter only narrows the rendered output.
-- Reverse lookup is a grep over `calls:` lines — no separate index section.
+- Reverse lookup: `-callers` emits a dedicated callee → callers index; on a
+  cached tree, grep the `calls:` lines instead.
 
 ## Pitfalls
 
@@ -122,6 +141,9 @@ Flags:
 5. Keep output small — a full module runs to thousands of symbols. Generate
    per-package slices, or query a cached tree with grep/sed section reads
    instead of reading the whole file.
+6. Stop signal: if the output exceeds ~300 lines, do NOT read it whole — rerun
+   with `-pkg` for the subtree you need. A wall of lines burns context and hides
+   the answer.
 
 ## Verification
 

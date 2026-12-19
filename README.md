@@ -49,6 +49,12 @@ Flags:
                 (e.g. -pkg internal/client,internal/apply)
   -calls        resolve statically derivable outgoing call edges per
                 func/method (default off; output unchanged without it)
+  -mermaid      emit the resolved call graph as a mermaid flowchart
+                (implies -calls; deterministic, sorted + deduped)
+  -callers      emit a reverse call index, callee -> sorted callers
+                (implies -calls); the "what breaks if I change X" view
+  -pkgs         emit a package summary (symbol/type/stub counts), no
+                signatures — the top-level map to read before -pkg
 ```
 
 Examples:
@@ -59,6 +65,9 @@ symtree -json ./... > tree.json    # machine-readable form
 symtree -pkg internal/store .     # only packages whose path contains "internal/store"
 symtree -with-tests .              # include test files
 symtree -calls .                   # include resolved call edges
+symtree -pkgs .                    # package summary (counts only)
+symtree -mermaid .                 # call graph as a mermaid flowchart
+symtree -callers .                 # reverse index: who calls what
 ```
 
 Skipped automatically: `.git`, `vendor`, `testdata`, `node_modules`, and
@@ -70,7 +79,7 @@ warnings on stderr; extraction never fails on a broken file.
 ```markdown
 # symtree — ./bench/testdata/fixture
 
-_generated … · read-only go/ast inspection · _test.go excluded unless -with-tests_
+_generated … · ~7k tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_
 
 ## store  (8 symbols)
 
@@ -91,6 +100,10 @@ _generated … · read-only go/ast inspection · _test.go excluded unless -with-
 - `func ScanKeys(labels map[string]int) int` — cache/stubs.go:8 · exported · **STUB:todo-comment**
 - `func LegacySync(dir string) error` — compat/compat_asm.go:6 · exported · **STUB:nobod**
 ```
+
+The header's `~N tokens` is a rough budget estimate (output bytes / 4) — check
+it before feeding a slice to an LLM so you know whether it fits a subagent's
+context or needs narrowing with `-pkg`.
 
 JSON output mirrors the same structure (`generated`, `packages[]` with
 `path` and `symbols[]` entries carrying `kind`, `name`, `exported`,
