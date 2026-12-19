@@ -1,0 +1,102 @@
+# symtree releases — static cross-platform binaries + SHA256SUMS.txt on
+# every v* tag push. Only official GitHub Actions and the native gh CLI;
+# no third-party release tooling. Binaries are built with CGO_ENABLED=0 and
+# stamped with the tag via -ldflags -X into internal/version.Version (the
+# same variable the Makefile stamps).
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Build static binary
+        env:
+          # Static matrix values, not untrusted input; GITHUB_REF_NAME is a
+          # shell env var (git-refname-validated tag), always quoted below.
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          set -eu
+          ext=""
+          if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
+          mkdir -p dist
+          # GOOS/GOARCH come from the env: block above; go build reads them.
+          CGO_ENABLED=0 go build -trimpath \
+            -ldflags "-s -w -X github.com/matvievsky/symtree/internal/version.Version=${GITHUB_REF_NAME}" \
+            -o "dist/symtree-${GOOS}-${GOARCH}${ext}" \
+            ./cmd/symtree
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symtree-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: symtree-*
+          merge-multiple: true
+          path: dist
+
+      - name: Verify version stamp
+        run: |
+          set -eu
+          # The runner host is linux/amd64, so the linux/amd64 binary runs
+          # here natively (it cannot be executed on a macOS dev machine).
+          chmod +x dist/symtree-linux-amd64
+          out=$(./dist/symtree-linux-amd64 -version)
+          echo "$out"
+          case "$out" in
+            *"symtree ${GITHUB_REF_NAME}"*) ;;
+            *) echo "::error::unexpected -version output: $out"; exit 1 ;;
+          esac
+
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum symtree-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+          fi

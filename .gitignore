@@ -10,6 +10,10 @@
 *.test
 *.out
 coverage.html
+coverage.out
+
+# CI/release artifacts
+dist/
 
 # Editor/OS noise
 .DS_Store

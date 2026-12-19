@@ -1,5 +1,12 @@
 # symtree
 
+[![CI](https://github.com/matvievsky/symtree/actions/workflows/ci.yml/badge.svg)](https://github.com/matvievsky/symtree/actions/workflows/ci.yml)
+![Coverage](.github/badges/coverage.svg)
+[![Release](https://img.shields.io/github/v/release/matvievsky/symtree)](https://github.com/matvievsky/symtree/releases)
+![Go Version](https://img.shields.io/github/go-mod/go-version/matvievsky/symtree)
+[![Dependencies](https://img.shields.io/badge/deps-0-brightgreen)](https://github.com/matvievsky/symtree/blob/main/go.mod)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 A read-only `go/ast` symbol/interface tree extractor for Go codebases.
 
 `symtree` lists every type, struct, interface, function, and method in a Go
@@ -36,6 +43,34 @@ git clone https://github.com/matvievsky/symtree
 cd symtree
 make build   # produces bin/symtree and bin/symtree-eval
 ```
+
+### Prebuilt binaries
+
+Every [release](https://github.com/matvievsky/symtree/releases) ships static,
+CGO-free binaries for Linux, macOS, and Windows — no Go toolchain required.
+Handy for isolated containers and machines without Go:
+
+```sh
+# Linux (amd64)
+curl -fsSL -o symtree \
+  https://github.com/matvievsky/symtree/releases/latest/download/symtree-linux-amd64
+chmod +x symtree
+
+# macOS (Apple Silicon)
+curl -fsSL -o symtree \
+  https://github.com/matvievsky/symtree/releases/latest/download/symtree-darwin-arm64
+chmod +x symtree
+
+# verify against the published checksums
+curl -fsSL -O https://github.com/matvievsky/symtree/releases/latest/download/SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt 2>/dev/null || shasum -a 256 -c SHA256SUMS.txt
+```
+
+Available targets: `linux/amd64`, `linux/arm64`, `darwin/amd64`,
+`darwin/arm64`, `windows/amd64` (`.exe`). The basic AST modes (`tree`,
+`-def`, `-calls`, `-mermaid`, …) need nothing else installed — neither Go
+nor gopls; only the LSP modes (`-impl`, `-refs`, `-warmup`) additionally
+require `gopls` on PATH.
 
 ## Usage
 

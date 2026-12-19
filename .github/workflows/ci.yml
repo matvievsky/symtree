@@ -1,0 +1,151 @@
+# symtree CI — formatting, vet, unit tests with coverage, LSP integration
+# tests, quick benchmarks, and a build. Zero third-party actions: only
+# actions/checkout and actions/setup-go. The coverage badge is a plain SVG
+# template generated in-shell — no coverage SaaS, no external services.
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.coverage.outputs.pct }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Format and vet
+        run: |
+          make fmt vet
+          if ! git diff --exit-code; then
+            echo "::error::gofmt changed files — run 'make fmt vet' locally and commit the result"
+            exit 1
+          fi
+
+      - name: Unit tests (race detector + coverage)
+        run: go test -race -covermode=atomic -coverprofile=coverage.out ./internal/... ./cmd/...
+
+      - id: coverage
+        name: Coverage summary
+        run: |
+          line=$(go tool cover -func=coverage.out | grep '^total:')
+          pct=$(printf '%s\n' "$line" | awk '{print $NF}' | tr -d '%')
+          {
+            echo "### Test coverage"
+            echo
+            echo '```'
+            echo "$line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "pct=${pct}" >> "$GITHUB_OUTPUT"
+          echo "total coverage: ${pct}%"
+
+      - name: Benchmarks (fast subset)
+        run: make bench-fast
+
+      - name: Build
+        run: make build
+
+  lsp-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Install gopls
+        run: |
+          go install golang.org/x/tools/gopls@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: LSP integration tests (must not skip)
+        run: |
+          set -o pipefail
+          go test -v ./internal/lspclient/... ./cmd/symtree/... 2>&1 | tee lsp-tests.log
+          if grep -q -- '--- SKIP' lsp-tests.log; then
+            echo "::error::LSP integration tests were skipped — gopls must be on PATH"
+            exit 1
+          fi
+
+  coverage-badge:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate and commit coverage badge
+        env:
+          # Safe: PCT is a numeric percentage produced by our own test job
+          # (go tool cover output), passed via env — not interpolated raw.
+          PCT: ${{ needs.test.outputs.coverage }}
+        run: |
+          set -eu
+          label="coverage"
+          value="${PCT}%"
+          pcti="${PCT/./}"
+          if [ "$pcti" -ge 900 ]; then color="#4c1"
+          elif [ "$pcti" -ge 750 ]; then color="#97ca00"
+          elif [ "$pcti" -ge 500 ]; then color="#fe7d37"
+          else color="#e05d44"
+          fi
+          lw=$(( ${#label} * 7 + 16 ))
+          vw=$(( ${#value} * 7 + 16 ))
+          tw=$(( lw + vw ))
+          lx=$(( lw / 2 ))
+          vx=$(( lw + vw / 2 ))
+          mkdir -p .github/badges
+          cat > .github/badges/coverage.svg <<EOF
+          <svg xmlns="http://www.w3.org/2000/svg" width="${tw}" height="20" role="img" aria-label="${label}: ${value}">
+          <title>${label}: ${value}</title>
+          <linearGradient id="s" x2="0" y2="100%">
+          <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
+          <stop offset="1" stop-opacity=".1"/>
+          </linearGradient>
+          <clipPath id="c"><rect width="${tw}" height="20" rx="3" fill="#fff"/></clipPath>
+          <g clip-path="url(#c)">
+          <rect width="${tw}" height="20" fill="#555"/>
+          <rect x="${lw}" width="${vw}" height="20" fill="${color}"/>
+          <rect width="${tw}" height="20" fill="url(#s)"/>
+          </g>
+          <g fill="#fff" text-anchor="middle" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11">
+          <text x="${lx}" y="15" fill="#010101" fill-opacity=".3">${label}</text>
+          <text x="${lx}" y="14">${label}</text>
+          <text x="${vx}" y="15" fill="#010101" fill-opacity=".3">${value}</text>
+          <text x="${vx}" y="14">${value}</text>
+          </g>
+          </svg>
+          EOF
+          python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(".github/badges/coverage.svg"); print("badge svg OK")'
+          git add .github/badges/coverage.svg
+          if git diff --cached --quiet; then
+            echo "badge unchanged at ${value}"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "ci: update coverage badge to ${value} [skip ci]"
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:main
+          fi
