@@ -30,6 +30,13 @@ secondhand, and contracts/docs describe *intended*, not *actual*, behavior.
 Package existence is never evidence of implementation depth. Models reach for
 grep out of habit; resist it.
 
+**Scope guard (anti-over-trigger):** the rule targets Go symbol and
+code-structure questions. It does not fire for configuration, infrastructure, or
+non-Go files, and it does not require re-running symtree when the exact file or
+slice is already readable in the current, uncompacted context window — use what
+is already in front of you. The trigger is a code-reality question you cannot
+answer from what is already in context.
+
 **Companion skill:** `symtree-harness` — the orchestration harness for
 multi-step tasks (planning, slicing, delegating to subagents, review gates).
 This skill is the single source of truth for the symtree interface; the

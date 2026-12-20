@@ -34,9 +34,11 @@ symtree. Never restate flag semantics here; link to the symtree skill.
   window.
 - Plan and slice exclusively on symtree metadata: `-pkgs`, `-calls -pkg`,
   `-callers`, `-impl`, `-refs`; build briefs with `-def`.
-- Code-level claims require the tree. Before reporting any finding about what
-  code does or contains, ground it in a symtree slice. If you have not consulted
-  the tree, label the claim "doc-grounded, not verified against code" — never
+- Code-level claims require the tree — whether you are answering a user's
+  question or reporting a finding, with or without workers running. Before
+  stating what Go code does or contains, ground it in a symtree slice (unless
+  the exact file/slice is already in the current uncompacted context). If not
+  grounded, label the claim "doc-grounded, not verified against code" — never
   present contract/intended behavior as actual behavior, and never let package
   existence stand for implementation depth.
 - Workers never receive coordinator chat history or planning skills — only
@@ -135,6 +137,15 @@ Stage 2 — Code Quality & Invariants (was it done well?):
 - `symtree -def <ChangedSymbols> .` — targeted look at changed functions.
 - `go test -race ./...` and `make fmt vet` green.
 - Fail → fix subagent or fresh reviewer; re-run both stages. No self-review.
+
+**Reviewer subagent output contract.** When the gate runs as a separate reviewer
+subagent rather than inline, require a structured return, not prose:
+`verdict` (accept / accept-with-notes / reject); `findings` ranked by severity
+(blocker/major/minor/nit), each as `file:line` + one line of substance; for
+spec/contract-compliance reviews also `contract_gaps` and `open_questions`
+(items needing an owner/architect decision). A verdict with no located,
+severity-ranked findings is not actionable — reject it and re-dispatch rather
+than summarizing it for the owner.
 
 ## Loop
 
