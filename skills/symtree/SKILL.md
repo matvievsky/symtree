@@ -19,10 +19,16 @@ tags, `file:line` locations, stub markers, and optionally statically resolvable
 call edges — through read-only `go/ast` inspection. It never builds, runs, or
 modifies the analyzed code, and the tool itself has zero module dependencies.
 
-**Hard rule — before any reading:** never explore an unfamiliar Go repo with
-`find`, `ls -R`, or bulk `.go` file reads. Run `symtree` first — it is the exact,
-cheap first step. Models reach for grep and whole-file reads out of habit; resist
-it.
+**Hard rule — before any code-level reading:** never answer a question about what
+Go code DOES or CONTAINS — implementation depth, whether X is a stub, a
+signature, the call graph, "is this wired up / actually implemented" — with
+`grep`, `find`, `ls -R`, or bulk `.go` reads. That holds in ANY repo, including
+one you believe you already know. Run `symtree` first; it is the exact, cheap
+first step. "I know this repo" from memory or summaries is precisely the stale
+state the tree exists to correct: after context compaction your code knowledge is
+secondhand, and contracts/docs describe *intended*, not *actual*, behavior.
+Package existence is never evidence of implementation depth. Models reach for
+grep out of habit; resist it.
 
 **Companion skill:** `symtree-harness` — the orchestration harness for
 multi-step tasks (planning, slicing, delegating to subagents, review gates).
@@ -31,6 +37,10 @@ harness references it instead of restating flags.
 
 ## When to Use
 
+- Any question about implementation reality — "does X actually work / is it a
+  stub / what calls it / what is the signature / is this wired up" — even in a
+  repo you think you know. Docs answer *intended*; the tree answers *actual*.
+  Grep answering a code-level question is the failure mode, not the shortcut.
 - Before writing a delegation brief: pull exact signatures so the delegate
   WIRES existing helpers instead of re-implementing them.
 - Before delegating a blind-write slice: grep the cache for the slice's target

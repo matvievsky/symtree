@@ -34,6 +34,11 @@ symtree. Never restate flag semantics here; link to the symtree skill.
   window.
 - Plan and slice exclusively on symtree metadata: `-pkgs`, `-calls -pkg`,
   `-callers`, `-impl`, `-refs`; build briefs with `-def`.
+- Code-level claims require the tree. Before reporting any finding about what
+  code does or contains, ground it in a symtree slice. If you have not consulted
+  the tree, label the claim "doc-grounded, not verified against code" — never
+  present contract/intended behavior as actual behavior, and never let package
+  existence stand for implementation depth.
 - Workers never receive coordinator chat history or planning skills — only
   the Context Pack below.
 - Workers return ≤10 lines: changed files, symbols added/changed, test
