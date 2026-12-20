@@ -152,3 +152,9 @@ than summarizing it for the owner.
 Plan → measure → dispatch one worker → gate → next. Sequential unless file
 sets are disjoint. After each accepted task, regenerate the symtree slice
 for the next one — the tree is derived state, never stale.
+
+## Response Checkpoint
+
+Before answering a user or reporting a finding: every code-level claim is
+grounded in a symtree slice (or already in the current uncompacted context);
+otherwise label it "doc-grounded, not verified against code".
