@@ -7,7 +7,8 @@ import (
 )
 
 // The process-wide language registry. Lookup functions (Languages, For,
-// Selected) read it; Register mutates it and is documented as init-time only.
+// Selected) read it; Register mutates it and is documented as not safe for
+// concurrent use.
 var (
 	// byName maps a language name to its extractor.
 	byName = map[string]Extractor{}
@@ -29,18 +30,16 @@ func normalizeExt(ext string) string {
 	return ext
 }
 
-// Register adds e to the language registry. Register is intended for init-time
-// use only: concurrent Register calls are not supported, so language packages
-// must register from their init functions before any lookup.
-//
-// Register panics if a language with the same Name is already registered, or
-// if any of e's extensions is already owned by a different extractor.
-// Extensions are normalized (lowercased, leading dot ensured) before
-// comparison.
-func Register(e Extractor) {
+// Register adds e to the language registry. Register is not safe for
+// concurrent use and must be called before any lookup, typically from main or
+// a wiring function. It returns an error on a duplicate Name or on an
+// extension already owned by a different extractor (extensions normalized:
+// lowercased, leading dot ensured). A failed Register leaves the registry
+// untouched.
+func Register(e Extractor) error {
 	name := e.Name()
 	if _, dup := byName[name]; dup {
-		panic(fmt.Sprintf("extractor: language %q is already registered", name))
+		return fmt.Errorf("extractor: language %q is already registered", name)
 	}
 	exts := e.Extensions()
 	norms := make([]string, 0, len(exts))
@@ -50,7 +49,7 @@ func Register(e Extractor) {
 			continue
 		}
 		if owner, ok := byExt[norm]; ok && owner != name {
-			panic(fmt.Sprintf("extractor: extension %q is already owned by language %q", norm, owner))
+			return fmt.Errorf("extractor: extension %q is already owned by language %q", norm, owner)
 		}
 		norms = append(norms, norm)
 	}
@@ -58,6 +57,7 @@ func Register(e Extractor) {
 		byExt[norm] = name
 	}
 	byName[name] = e
+	return nil
 }
 
 // Languages returns the names of all registered languages, sorted.

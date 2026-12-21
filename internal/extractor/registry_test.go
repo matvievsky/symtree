@@ -1,9 +1,7 @@
 package extractor
 
 import (
-	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -226,62 +224,56 @@ func TestSelectedUnknown(t *testing.T) {
 	}
 }
 
-func TestRegisterPanics(t *testing.T) {
+func TestRegisterErrors(t *testing.T) {
 	tests := []struct {
 		name      string
-		register  func()
-		wantPanic bool
-		wantSub   string
+		register  []Extractor
+		wantErr   string
 		wantLangs []string
 	}{
 		{
 			name: "duplicate name",
-			register: func() {
-				Register(&fakeExtractor{name: "go", exts: []string{".go"}})
-				Register(&fakeExtractor{name: "go", exts: []string{".golang"}})
+			register: []Extractor{
+				&fakeExtractor{name: "go", exts: []string{".go"}},
+				&fakeExtractor{name: "go", exts: []string{".golang"}},
 			},
-			wantPanic: true,
-			wantSub:   "already registered",
+			wantErr:   `extractor: language "go" is already registered`,
 			wantLangs: []string{"go"},
 		},
 		{
 			name: "extension owned by another language, normalized match",
-			register: func() {
-				Register(&fakeExtractor{name: "go", exts: []string{".go"}})
-				Register(&fakeExtractor{name: "rust", exts: []string{".GO"}})
+			register: []Extractor{
+				&fakeExtractor{name: "go", exts: []string{".go"}},
+				&fakeExtractor{name: "rust", exts: []string{".GO"}},
 			},
-			wantPanic: true,
-			wantSub:   "already owned",
+			wantErr:   `extractor: extension ".go" is already owned by language "go"`,
 			wantLangs: []string{"go"},
 		},
 		{
 			name: "same extension listed twice by one language is fine",
-			register: func() {
-				Register(&fakeExtractor{name: "go", exts: []string{".go", ".go"}})
+			register: []Extractor{
+				&fakeExtractor{name: "go", exts: []string{".go", ".go"}},
 			},
-			wantPanic: false,
 			wantLangs: []string{"go"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resetRegistry()
-			var recovered any
-			func() {
-				defer func() { recovered = recover() }()
-				tt.register()
-			}()
-			if tt.wantPanic && recovered == nil {
-				t.Fatal("Register did not panic")
-			}
-			if !tt.wantPanic && recovered != nil {
-				t.Fatalf("Register panicked unexpectedly: %v", recovered)
-			}
-			if tt.wantPanic {
-				msg := fmt.Sprint(recovered)
-				if !strings.Contains(msg, tt.wantSub) {
-					t.Errorf("panic message %q does not mention %q", msg, tt.wantSub)
+			var err error
+			for _, e := range tt.register {
+				if err = Register(e); err != nil {
+					break
 				}
+			}
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("Register returned unexpected error: %v", err)
+				}
+			} else if err == nil {
+				t.Fatalf("Register returned no error, want %q", tt.wantErr)
+			} else if err.Error() != tt.wantErr {
+				t.Errorf("Register error = %q, want %q", err.Error(), tt.wantErr)
 			}
 			if got := Languages(); !reflect.DeepEqual(got, tt.wantLangs) {
 				t.Errorf("Languages() after Register = %v, want %v", got, tt.wantLangs)
