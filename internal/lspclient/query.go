@@ -73,13 +73,21 @@ func Warmup(ctx context.Context, client Options) (time.Duration, error) {
 }
 
 // navigate is the shared flow of -impl and -refs: resolve the symbol with
-// the AST scanner, open its file in gopls, ask for the hits, and render
-// them as deduplicated, deterministic locations.
+// the AST scanner, then navigate from its declaration.
 func navigate(ctx context.Context, client Options, resolve symtree.Options, symbol string, kind NavKind) (*NavResult, error) {
 	sym, err := symtree.Resolve(client.RootDir, resolve, symbol)
 	if err != nil {
 		return nil, err
 	}
+	return Navigate(ctx, client, sym, kind)
+}
+
+// Navigate asks the language server for the implementations or references
+// of an already-resolved symbol (see symtree.Resolve): it opens the
+// declaration file, requests the hits, and renders them as deduplicated,
+// deterministic locations. The CLI resolves the target once up front so a
+// missing server can fall back to the AST scanner on the same anchor.
+func Navigate(ctx context.Context, client Options, sym *symtree.ResolvedSymbol, kind NavKind) (*NavResult, error) {
 	c, err := Start(ctx, client)
 	if err != nil {
 		return nil, err
@@ -122,7 +130,7 @@ func navigate(ctx context.Context, client Options, resolve symtree.Options, symb
 	}
 	return &NavResult{
 		Kind:      kind,
-		Target:    symbol,
+		Target:    sym.Name,
 		DeclFile:  sym.File,
 		DeclLine:  sym.Line,
 		Locations: locs,

@@ -31,7 +31,10 @@
 // The LSP modes (-impl, -refs, -warmup) are mutually exclusive with each
 // other and with every AST mode above; -json is an output modifier for them
 // and -pkg/-with-tests are resolution filters they share with the AST modes.
-// They require gopls on PATH; every other mode is pure go/ast and never
+// They need a language server on PATH. When the Go server (gopls) is
+// missing, -impl/-refs/-warmup fall back to a best-effort go/ast scan and
+// print a "⚠ fallback" note on stderr; every other language reports an
+// install hint and exits 1. Every other mode is pure go/ast and never
 // spawns a process.
 //
 // Output is organized by package: types (struct/interface with members) and
@@ -42,12 +45,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/matvievsky/symtree/internal/astfallback"
 	"github.com/matvievsky/symtree/internal/extractor"
 	"github.com/matvievsky/symtree/internal/lspclient"
 	"github.com/matvievsky/symtree/internal/symtree"
@@ -80,11 +85,31 @@ func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
-	// Validate -lang against the language registry before any work. The
-	// default extraction path (symtree.Extract/symtree.Defs) is unchanged,
-	// so output stays byte-identical for the default language; the registry
-	// only gates which languages are accepted.
-	if _, err := extractor.Selected([]string{*lang}); err != nil {
+	// LSP navigation modes are exclusive of each other and of the AST
+	// modes; detect them first because -lang validation depends on the
+	// category: server-backed modes check the language server registry,
+	// extraction modes keep the extractor registry validation.
+	lspModes := []string{}
+	if strings.TrimSpace(*implSymbol) != "" {
+		lspModes = append(lspModes, "-impl")
+	}
+	if strings.TrimSpace(*refsSymbol) != "" {
+		lspModes = append(lspModes, "-refs")
+	}
+	if *warmupFlag {
+		lspModes = append(lspModes, "-warmup")
+	}
+
+	// Validate -lang before any work. The default extraction path
+	// (symtree.Extract/symtree.Defs) is unchanged, so output stays
+	// byte-identical for the default language; the registry only gates
+	// which languages are accepted.
+	if len(lspModes) > 0 || *lspDirect {
+		if _, ok := lspclient.Spec(*lang); !ok {
+			fmt.Fprintf(os.Stderr, "symtree: unknown language %q; available: %s\n", *lang, strings.Join(lspclient.SpecNames(), ", "))
+			os.Exit(1)
+		}
+	} else if _, err := extractor.Selected([]string{*lang}); err != nil {
 		fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
 		os.Exit(1)
 	}
@@ -101,16 +126,6 @@ func main() {
 
 	// LSP navigation modes are exclusive of each other and of the AST
 	// modes; a conflict is an error, never a silent priority rule.
-	lspModes := []string{}
-	if strings.TrimSpace(*implSymbol) != "" {
-		lspModes = append(lspModes, "-impl")
-	}
-	if strings.TrimSpace(*refsSymbol) != "" {
-		lspModes = append(lspModes, "-refs")
-	}
-	if *warmupFlag {
-		lspModes = append(lspModes, "-warmup")
-	}
 	if len(lspModes) > 0 || *lspDirect {
 		if len(lspModes) > 1 {
 			fmt.Fprintf(os.Stderr, "symtree: %s are mutually exclusive\n", strings.Join(lspModes, ", "))
@@ -144,7 +159,7 @@ func main() {
 		if symbol == "" {
 			symbol = *refsSymbol
 		}
-		runLSPMode(root, lspModes[0], strings.TrimSpace(symbol), *lspDirect, *asJSON, symtree.Options{
+		runLSPMode(root, lspModes[0], strings.TrimSpace(symbol), *lang, *lspDirect, *asJSON, symtree.Options{
 			IncludeTests: *withTests,
 			PkgFilter:    *pkgFilter,
 		})
@@ -216,13 +231,18 @@ func main() {
 	}
 }
 
-// runLSPMode executes one gopls-backed navigation mode and exits on error.
-// -impl and -refs resolve the target symbol with the -def matcher before
-// spawning gopls, so name errors surface without starting a process.
-func runLSPMode(root, mode, symbol string, direct, asJSON bool, resolve symtree.Options) {
+// runLSPMode executes one language-server-backed navigation mode. -impl and
+// -refs resolve the target symbol once with the -def matcher before
+// spawning a server, so name errors surface without starting a process and
+// the AST fallback can reuse the same anchor. When the server binary is
+// missing (ErrServerNotFound), Go falls back to the best-effort go/ast
+// scanner with a "⚠ fallback" note on stderr and exit 0; every other
+// language reports an install hint and exits 1.
+func runLSPMode(root, mode, symbol, lang string, direct, asJSON bool, resolve symtree.Options) {
 	client := lspclient.Options{
-		RootDir: root,
-		Direct:  direct,
+		RootDir:  root,
+		Direct:   direct,
+		Language: lang,
 		// gopls's stderr stays discarded: it logs session teardown noise
 		// ("remote disconnected", log messages) that would pollute CLI
 		// output. Real failures surface as client errors.
@@ -232,17 +252,85 @@ func runLSPMode(root, mode, symbol string, direct, asJSON bool, resolve symtree.
 	case "-warmup":
 		d, err := lspclient.Warmup(ctx, client)
 		if err != nil {
+			if errors.Is(err, lspclient.ErrServerNotFound) {
+				if !isGoLang(lang) {
+					missingServerHint(err)
+				}
+				fmt.Fprintf(os.Stderr, "symtree: ⚠ fallback: %v; skipping workspace warmup\n", err)
+				return
+			}
 			fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Printf("gopls warmed up for %s in %s\n", root, d.Round(100*time.Millisecond))
-	case "-impl":
-		res, err := lspclient.Implementations(ctx, client, resolve, symbol)
-		writeNav(res, asJSON, err)
-	case "-refs":
-		res, err := lspclient.References(ctx, client, resolve, symbol)
-		writeNav(res, asJSON, err)
+	case "-impl", "-refs":
+		kind := lspclient.NavImplementations
+		if mode == "-refs" {
+			kind = lspclient.NavReferences
+		}
+		sym, rerr := symtree.Resolve(root, resolve, symbol)
+		if rerr != nil {
+			fmt.Fprintf(os.Stderr, "symtree: %v\n", rerr)
+			os.Exit(1)
+		}
+		res, err := lspclient.Navigate(ctx, client, sym, kind)
+		if err != nil {
+			if errors.Is(err, lspclient.ErrServerNotFound) {
+				if !isGoLang(lang) {
+					missingServerHint(err)
+				}
+				astFallback(root, resolve, sym, kind, asJSON, err)
+				return
+			}
+			writeNav(nil, asJSON, err)
+		}
+		writeNav(res, asJSON, nil)
 	}
+}
+
+// isGoLang reports whether lang selects the Go language server. Empty
+// means "go" (the default), matching lspclient.Start.
+func isGoLang(lang string) bool { return lang == "" || lang == "go" }
+
+// missingServerHint reports a missing non-Go language server with an
+// install hint and exits 1.
+func missingServerHint(err error) {
+	fmt.Fprintf(os.Stderr, "symtree: %v; install it or use the symtree Docker image\n", err)
+	os.Exit(1)
+}
+
+// astFallback answers -impl/-refs with the best-effort go/ast scanner when
+// the language server is missing: it prints a "⚠ fallback" note on stderr,
+// maps the scanner hits onto navigation locations, and renders them through
+// the normal output path with exit 0.
+func astFallback(root string, resolve symtree.Options, sym *symtree.ResolvedSymbol, kind lspclient.NavKind, asJSON bool, err error) {
+	fmt.Fprintf(os.Stderr, "symtree: ⚠ fallback: %v; using best-effort go/ast scan\n", err)
+	sources, _, serr := symtree.Scan(root, resolve)
+	if serr != nil {
+		fmt.Fprintf(os.Stderr, "symtree: %v\n", serr)
+		os.Exit(1)
+	}
+	var hits []astfallback.Hit
+	if kind == lspclient.NavReferences {
+		hits = astfallback.References(sources, sym.Name)
+	} else {
+		hits = astfallback.Implementations(sources, sym.Name)
+	}
+	res := &lspclient.NavResult{
+		Kind:     kind,
+		Target:   sym.Name,
+		DeclFile: sym.File,
+		DeclLine: sym.Line,
+	}
+	for _, h := range hits {
+		res.Locations = append(res.Locations, lspclient.NavLocation{
+			File:    h.File,
+			Line:    h.Line,
+			Col:     1,
+			Snippet: h.Note,
+		})
+	}
+	writeNav(res, asJSON, nil)
 }
 
 // writeNav renders a navigation result, or reports the error and exits 1.

@@ -21,9 +21,25 @@ import (
 // deliberately generous.
 const DefaultTimeout = 120 * time.Second
 
+// ErrServerNotFound is the sentinel wrapped by every "language server not
+// found in PATH" error, so callers can detect a missing server for any
+// language with errors.Is.
+var ErrServerNotFound = errors.New("language server not found in PATH")
+
+// notFoundError carries a stable, language-specific message while wrapping
+// ErrServerNotFound: errors.Is matches the sentinel and the rendered text
+// stays byte-identical to the pre-sentinel CLI contract.
+type notFoundError struct{ msg string }
+
+func (e *notFoundError) Error() string { return e.msg }
+func (e *notFoundError) Unwrap() error { return ErrServerNotFound }
+
 // ErrGoplsNotFound is returned when the gopls binary is not on PATH. The
-// message is part of the CLI contract and must stay stable.
-var ErrGoplsNotFound = errors.New("gopls not found in PATH; required for -impl, -refs, and -warmup")
+// message is part of the CLI contract and must stay stable; it wraps
+// ErrServerNotFound so callers can detect any missing server uniformly.
+var ErrGoplsNotFound error = &notFoundError{
+	msg: "gopls not found in PATH; required for -impl, -refs, and -warmup",
+}
 
 // Options configures one client session.
 type Options struct {
@@ -84,7 +100,9 @@ func Start(ctx context.Context, opts Options) (*Client, error) {
 		if lang == "go" {
 			return nil, ErrGoplsNotFound
 		}
-		return nil, fmt.Errorf("%s language server not found in PATH (tried: %s)", lang, strings.Join(spec.Binaries, ", "))
+		return nil, &notFoundError{
+			msg: fmt.Sprintf("%s language server not found in PATH (tried: %s)", lang, strings.Join(spec.Binaries, ", ")),
+		}
 	}
 	root, err := rootFor(opts.RootDir, spec.RootMarkers)
 	if err != nil {
