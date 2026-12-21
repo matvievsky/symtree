@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -38,6 +39,9 @@ type Options struct {
 	Stderr io.Writer
 	// Logf, when non-nil, receives human-readable progress lines.
 	Logf func(format string, args ...any)
+	// Language selects which language server to launch: one of the keys
+	// returned by SpecNames. Empty means "go".
+	Language string
 }
 
 func (o Options) timeout() time.Duration {
@@ -56,24 +60,43 @@ type Client struct {
 	cmd  *exec.Cmd // nil when built over external streams (tests)
 }
 
-// Start launches gopls, performs the initialize handshake, waits for the
-// workspace to be ready, and returns the connected client. The caller must
-// Close it. On any error the process is torn down before returning.
+// Start launches the language server for opts.Language (default "go"),
+// performs the initialize handshake, waits for the workspace to be ready,
+// and returns the connected client. The caller must Close it. On any error
+// the process is torn down before returning.
 func Start(ctx context.Context, opts Options) (*Client, error) {
-	if _, err := exec.LookPath("gopls"); err != nil {
-		return nil, ErrGoplsNotFound
+	lang := opts.Language
+	if lang == "" {
+		lang = "go"
 	}
-	root, err := moduleRoot(opts.RootDir)
+	spec, ok := Spec(lang)
+	if !ok {
+		return nil, fmt.Errorf("unknown language %q (known: %s)", lang, strings.Join(SpecNames(), ", "))
+	}
+	bin := ""
+	for _, candidate := range spec.Binaries {
+		if _, err := exec.LookPath(candidate); err == nil {
+			bin = candidate
+			break
+		}
+	}
+	if bin == "" {
+		if lang == "go" {
+			return nil, ErrGoplsNotFound
+		}
+		return nil, fmt.Errorf("%s language server not found in PATH (tried: %s)", lang, strings.Join(spec.Binaries, ", "))
+	}
+	root, err := rootFor(opts.RootDir, spec.RootMarkers)
 	if err != nil {
 		return nil, err
 	}
 	rootURI := fileURI(root)
 
-	args := []string{"serve"}
+	args := append([]string{}, spec.ServeArgs...)
 	if !opts.Direct {
-		args = []string{"-remote=auto", "serve"}
+		args = append(append([]string{}, spec.DaemonArgs...), spec.ServeArgs...)
 	}
-	cmd := exec.CommandContext(ctx, "gopls", args...)
+	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = root
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -88,7 +111,7 @@ func Start(ctx context.Context, opts Options) (*Client, error) {
 		cmd.Stderr = io.Discard
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("lsp: start gopls: %w", err)
+		return nil, fmt.Errorf("lsp: start %s: %w", bin, err)
 	}
 
 	c := &Client{
@@ -105,17 +128,31 @@ func Start(ctx context.Context, opts Options) (*Client, error) {
 // moduleRoot walks up from dir looking for go.mod and returns the directory
 // that holds it.
 func moduleRoot(dir string) (string, error) {
+	return rootFor(dir, []string{"go.mod"})
+}
+
+// rootFor walks up from dir looking for any of the given root markers and
+// returns the directory that holds one. When the marker list is exactly
+// ["go.mod"] and nothing is found, it returns the historical Go-module
+// error; for any other marker list it falls back to the absolute starting
+// directory without error, since non-Go workspaces are best-effort.
+func rootFor(dir string, markers []string) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return "", err
 	}
 	for {
-		if fi, err := os.Stat(filepath.Join(abs, "go.mod")); err == nil && !fi.IsDir() {
-			return abs, nil
+		for _, marker := range markers {
+			if fi, err := os.Stat(filepath.Join(abs, marker)); err == nil && !fi.IsDir() {
+				return abs, nil
+			}
 		}
 		parent := filepath.Dir(abs)
 		if parent == abs {
-			return "", fmt.Errorf("no go.mod found at or above %s: LSP navigation needs a Go module root", abs)
+			if len(markers) == 1 && markers[0] == "go.mod" {
+				return "", fmt.Errorf("no go.mod found at or above %s: LSP navigation needs a Go module root", abs)
+			}
+			return abs, nil
 		}
 		abs = parent
 	}
