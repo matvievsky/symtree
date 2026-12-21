@@ -125,7 +125,10 @@ brief:
   the doubtful junction in the ≤10-line report — the coordinator dispatches
   a pinpoint follow-up task if it matters.
 - Quantified budget: ≤5 reads for the whole task; after that,
-  implement-and-flag.
+  implement-and-flag. Test-writing workers may read the production file(s)
+  under test to pin exact semantics — those reads count against the budget.
+  A worker that exceeds it without flagging is a Stage-1 failure; one that
+  exceeds it and flags it, with zero production files modified, is fine.
 - Number every verification/smoke item in the brief and require the return
   to answer each item by number — per-item PASS/FAIL is what makes a worker
   report auditable, and it surfaces flagged gaps (e.g. "target not
@@ -167,6 +170,25 @@ spec/contract-compliance reviews also `contract_gaps` and `open_questions`
 (items needing an owner/architect decision). A verdict with no located,
 severity-ranked findings is not actionable — reject it and re-dispatch rather
 than summarizing it for the owner.
+
+## Coverage-Gap Sizing
+
+When the goal is a coverage threshold (total or per-package), measure which
+packages can actually move the total before slicing work:
+
+1. `go test -covermode=atomic -coverprofile=/tmp/cov.out ./<ci-scope>...`
+   — use the CI job's exact scope, not `./...` (dev tools and fixtures often
+   sit outside it and dilute the picture).
+2. Statement-weighted share per package from the profile (lines are
+   `file:range numStmt count`): sum `numStmt` per package with awk — a
+   package at 0% with a small statement share cannot deliver a big total
+   jump; the biggest uncovered statement blocks are the real levers.
+3. Compute the ceiling before promising a threshold: if the uncovered
+   packages alone exceed the gap, the target is unreachable without covering
+   them — say so in the plan instead of discovering it mid-slice.
+4. New testdata .go files must be verified not to leak into repo scans (a
+   scanner that walks a directory the analyzer skips changes the
+   byte-identity baseline). Check: the scan output contains no testdata path.
 
 ## Loop
 
