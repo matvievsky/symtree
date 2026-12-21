@@ -1,4 +1,4 @@
-package symtree
+package extractor
 
 import (
 	"bytes"
@@ -10,20 +10,17 @@ import (
 
 func TestMarkdownGolden(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir, "m/m.go", `package m
-
-// Reader reads.
-type Reader interface {
-	Read() error
-}
-
-func Go() {}
-`)
-	tree, err := Extract(dir, Options{})
-	if err != nil {
-		t.Fatal(err)
+	tree := &Tree{
+		Root:      dir,
+		Generated: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		Packages: []Package{{
+			Path: "m",
+			Symbols: []Symbol{
+				{Pkg: "m", Kind: "interface", Name: "Reader", Exported: true, Signature: "interface Reader", File: "m/m.go", Line: 4, Members: []string{"Read() error"}},
+				{Pkg: "m", Kind: "func", Name: "Go", Exported: true, Signature: "func Go()", File: "m/m.go", Line: 8},
+			},
+		}},
 	}
-	tree.Generated = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	var buf bytes.Buffer
 	tree.Markdown(&buf)
 	want := "# symtree — " + dir + `
@@ -51,12 +48,14 @@ _total: 2 symbols across 1 packages_
 
 func TestRenderJSON(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir, "demo/demo.go", "package demo\n\nfunc F() {}\n")
-	tree, err := Extract(dir, Options{})
-	if err != nil {
-		t.Fatal(err)
+	tree := &Tree{
+		Root:      dir,
+		Generated: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		Packages: []Package{{
+			Path:    "demo",
+			Symbols: []Symbol{{Pkg: "demo", Kind: "func", Name: "F", Exported: true, Signature: "func F()", File: "demo/demo.go", Line: 3}},
+		}},
 	}
-	tree.Generated = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	var buf bytes.Buffer
 	if err := tree.JSON(&buf); err != nil {
 		t.Fatal(err)
@@ -88,10 +87,12 @@ func TestRenderJSON(t *testing.T) {
 
 func TestJSONOmitsEmptyStubAndTags(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir, "m.go", "package m\n\nfunc F() {}\n")
-	tree, err := Extract(dir, Options{})
-	if err != nil {
-		t.Fatal(err)
+	tree := &Tree{
+		Root: dir,
+		Packages: []Package{{
+			Path:    "m",
+			Symbols: []Symbol{{Pkg: "m", Kind: "func", Name: "F", Exported: true, Signature: "func F()", File: "m.go", Line: 3}},
+		}},
 	}
 	var buf bytes.Buffer
 	if err := tree.JSON(&buf); err != nil {

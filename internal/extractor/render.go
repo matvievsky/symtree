@@ -1,4 +1,4 @@
-package symtree
+package extractor
 
 import (
 	"bytes"
