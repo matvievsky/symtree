@@ -20,6 +20,18 @@ func inlineSource(rel, code string) extractor.Source {
 	}
 }
 
+// pkgSource builds a Source with an explicit package name, for tests that
+// need sources from more than one package. The code must declare the same
+// package clause as pkg.
+func pkgSource(rel, pkg, code string) extractor.Source {
+	return extractor.Source{
+		Path: filepath.Join("/virtual", rel),
+		Rel:  rel,
+		Pkg:  pkg,
+		Code: []byte(code),
+	}
+}
+
 // loadTestdata reads every .go file under testdata/nav as a Source, in
 // deterministic (sorted) order. broken.go is included on purpose: the
 // scanner must skip it silently.
@@ -129,6 +141,166 @@ func (T) M(x string) int { return 0 }
 	}
 	if got := Implementations(sources, "Iface"); len(got) != 0 {
 		t.Errorf("Implementations with mismatched signature = %+v, want no hits", got)
+	}
+}
+
+// TestImplementationsCrossPackage pins the normalization of signature type
+// expressions: type aliases are resolved and bare named types are qualified
+// with their package name, so the same type written in different packages
+// compares equal.
+func TestImplementationsCrossPackage(t *testing.T) {
+	ifaceSrc := pkgSource("iface/iface.go", "iface", `package iface
+
+type T struct{}
+
+type Iface interface {
+	M(x *T) error
+}
+`)
+
+	tests := []struct {
+		name    string
+		sources []extractor.Source
+		iface   string
+		want    []Hit
+	}{
+		{
+			name: "qualified reference from another package matches bare declaration",
+			sources: []extractor.Source{
+				ifaceSrc,
+				pkgSource("impl/impl.go", "impl", `package impl
+
+import "example.com/iface"
+
+type Impl struct{}
+
+func (Impl) M(x *iface.T) error { return nil }
+`),
+			},
+			iface: "Iface",
+			want: []Hit{
+				{File: "impl/impl.go", Line: 5, Note: "covers Iface: M(*iface.T) error"},
+			},
+		},
+		{
+			name: "local alias of a foreign type matches the qualified form",
+			sources: []extractor.Source{
+				ifaceSrc,
+				pkgSource("impl/impl.go", "impl", `package impl
+
+import "example.com/iface"
+
+type T = iface.T
+
+type Impl struct{}
+
+func (Impl) M(x *T) error { return nil }
+`),
+			},
+			iface: "Iface",
+			want: []Hit{
+				{File: "impl/impl.go", Line: 7, Note: "covers Iface: M(*iface.T) error"},
+			},
+		},
+		{
+			name: "universe types are never qualified",
+			sources: []extractor.Source{
+				pkgSource("iface/iface.go", "iface", `package iface
+
+type Iface interface {
+	N(x error, s string, i int) (int, error)
+}
+`),
+				pkgSource("impl/impl.go", "impl", `package impl
+
+type Impl struct{}
+
+func (Impl) N(x error, s string, i int) (int, error) { return 0, nil }
+`),
+			},
+			iface: "Iface",
+			want: []Hit{
+				{File: "impl/impl.go", Line: 3, Note: "covers Iface: N(error, string, int) int, error"},
+			},
+		},
+		{
+			name: "distinct same-named types in different packages do not match",
+			sources: []extractor.Source{
+				pkgSource("a/a.go", "a", `package a
+
+type T struct{}
+
+type Iface interface {
+	M(x *T) error
+}
+`),
+				pkgSource("b/b.go", "b", `package b
+
+type T struct{}
+
+type Impl struct{}
+
+func (Impl) M(x *T) error { return nil }
+`),
+			},
+			iface: "Iface",
+			want:  nil,
+		},
+		{
+			// Interface methods cannot declare type parameters (go/parser
+			// rejects them), so the generic form is a generic interface
+			// matched by a generic receiver implementation. T stays bare on
+			// both sides: it is the interface's / receiver's type parameter.
+			name: "type parameters stay bare on both sides",
+			sources: []extractor.Source{
+				pkgSource("iface/iface.go", "iface", `package iface
+
+type Iface[T any] interface {
+	F(x T) T
+}
+`),
+				pkgSource("impl/impl.go", "impl", `package impl
+
+type Impl[T any] struct{}
+
+func (Impl[T]) F(x T) T { return x }
+`),
+			},
+			iface: "Iface",
+			want: []Hit{
+				{File: "impl/impl.go", Line: 3, Note: "covers Iface: F(T) T"},
+			},
+		},
+		{
+			name: "alias cycle terminates and still matches",
+			sources: []extractor.Source{
+				pkgSource("p/p.go", "p", `package p
+
+type A = B
+type B = A
+
+type Iface interface {
+	M(x *A) error
+}
+
+type Impl struct{}
+
+func (Impl) M(x *A) error { return nil }
+`),
+			},
+			iface: "Iface",
+			want: []Hit{
+				{File: "p/p.go", Line: 10, Note: "covers Iface: M(*p.A) error"},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Implementations(tt.sources, tt.iface)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Implementations(%q) = %+v, want %+v", tt.iface, got, tt.want)
+			}
+		})
 	}
 }
 
