@@ -7,6 +7,7 @@
 // Flags:
 //
 //	-json         emit machine-readable JSON instead of markdown
+//	-lang         language of the analyzed code (default "go")
 //	-with-tests   include _test.go files (excluded by default)
 //	-pkg          comma-separated package-path substrings to include
 //	            (e.g. -pkg internal/client,internal/apply)
@@ -47,13 +48,24 @@ import (
 	"strings"
 	"time"
 
+	"github.com/matvievsky/symtree/internal/extractor"
 	"github.com/matvievsky/symtree/internal/lspclient"
 	"github.com/matvievsky/symtree/internal/symtree"
 	"github.com/matvievsky/symtree/internal/version"
 )
 
 func main() {
+	// Register the Go extractor before any language validation so the
+	// registry knows about it. A duplicate-registration error is
+	// impossible in this single-process CLI, but handle it as fatal
+	// rather than panicking.
+	if err := extractor.Register(symtree.GoExtractor{}); err != nil {
+		fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
+		os.Exit(1)
+	}
+
 	asJSON := flag.Bool("json", false, "emit JSON")
+	lang := flag.String("lang", "go", "language of the analyzed code")
 	withTests := flag.Bool("with-tests", false, "include _test.go")
 	pkgFilter := flag.String("pkg", "", "comma-separated package-path substrings to include")
 	withCalls := flag.Bool("calls", false, "include resolved outgoing call edges per function")
@@ -67,6 +79,15 @@ func main() {
 	lspDirect := flag.Bool("lsp-direct", false, "run gopls serve directly instead of via the shared daemon")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+
+	// Validate -lang against the language registry before any work. The
+	// default extraction path (symtree.Extract/symtree.Defs) is unchanged,
+	// so output stays byte-identical for the default language; the registry
+	// only gates which languages are accepted.
+	if _, err := extractor.Selected([]string{*lang}); err != nil {
+		fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
+		os.Exit(1)
+	}
 
 	if *showVersion {
 		fmt.Printf("symtree %s\n", version.Resolve())
