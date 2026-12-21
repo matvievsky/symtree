@@ -56,6 +56,22 @@ func Resolve(dir string, opts Options, name string) (*ResolvedSymbol, error) {
 		// path may be a package-path-qualified name, not recv.name.
 		collect(defQuery{pkg: q.recv, name: q.name})
 	}
+	// A receiver-less query names a symbol exactly when a declaration's
+	// qualified name equals the query. Receiver-qualified declarations
+	// (e.g. GoExtractor.Extract for the query "Extract") match by suffix
+	// only; when an exact declaration exists, prefer it so a package-level
+	// symbol is not collided into ambiguity by a same-named method.
+	if q.recv == "" && len(matches) > 1 {
+		var exact []ResolvedSymbol
+		for _, m := range matches {
+			if m.Qualified == q.name {
+				exact = append(exact, m)
+			}
+		}
+		if len(exact) > 0 {
+			matches = exact
+		}
+	}
 	switch len(matches) {
 	case 0:
 		return nil, fmt.Errorf("symbol %q not found", name)

@@ -104,8 +104,17 @@ func Extract(dir string, opts Options) (*Tree, error) {
 	if err != nil {
 		return nil, err
 	}
+	return buildTree(abs, sources, scanWarnings, opts, rec), nil
+}
+
+// buildTree is the shared core of Extract and GoExtractor.Extract: it turns
+// already-scanned sources into the symbol tree. root is the absolute
+// directory the sources came from, scanWarnings are the warnings the scan
+// collected, opts.PkgFilter narrows the rendered packages, and rec (nil
+// unless Options.WithCalls) resolves call edges across the module.
+func buildTree(root string, sources []Source, scanWarnings []Warning, opts Options, rec *callRecorder) *Tree {
 	tree := &Tree{
-		Root:      abs,
+		Root:      root,
 		Generated: time.Now().UTC(),
 		Warnings:  scanWarnings,
 	}
@@ -141,7 +150,7 @@ func Extract(dir string, opts Options) (*Tree, error) {
 	if rec != nil {
 		rec.resolve(tree)
 	}
-	return tree, nil
+	return tree
 }
 
 func isSkippedDir(name string) bool {

@@ -11,19 +11,6 @@ import (
 	"strings"
 )
 
-// DefSpec is one extracted declaration: its package, kind, name, location,
-// and the verbatim source slice (doc comment included) copied byte-for-byte
-// from the file so original formatting and inner comments are preserved.
-type DefSpec struct {
-	Pkg       string `json:"pkg"`
-	Kind      string `json:"kind"` // func | method | struct | interface | type
-	Name      string `json:"name"`
-	File      string `json:"file"`
-	StartLine int    `json:"start_line"`
-	EndLine   int    `json:"end_line"`
-	Source    string `json:"source"`
-}
-
 // DefResult is the outcome of a -def extraction. Found keeps declarations in
 // request order; one requested name may contribute several matches (a short
 // name colliding across packages), and each match group is sorted by package
@@ -81,8 +68,15 @@ func Defs(dir string, opts Options, names []string) (*DefResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	return defsFromSources(sources, warnings, names)
+}
+
+// defsFromSources is the shared core of Defs and GoExtractor.ExtractDef: it
+// resolves every entry of names against already-scanned sources, keeping the
+// request order and appending scan and parse warnings to the result.
+func defsFromSources(sources []Source, scanWarnings []Warning, names []string) (*DefResult, error) {
 	files, parseWarnings := parseSources(sources)
-	warnings = append(warnings, parseWarnings...)
+	warnings := append(scanWarnings, parseWarnings...)
 	res := &DefResult{Warnings: warnings}
 	find := func(q defQuery) []DefSpec {
 		var matches []DefSpec
