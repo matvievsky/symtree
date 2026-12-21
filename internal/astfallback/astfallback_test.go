@@ -304,6 +304,86 @@ func (Impl) M(x *A) error { return nil }
 	}
 }
 
+// TestImplementationsCompositeSignatures drives normalizeFields through
+// composite parameter types: the field types inside a func type or an
+// anonymous struct must be normalized (bare names qualified with their
+// package) exactly like top-level parameter types, so the same signature
+// written in two packages compares equal.
+func TestImplementationsCompositeSignatures(t *testing.T) {
+	sources := []extractor.Source{
+		pkgSource("iface/iface.go", "iface", `package iface
+
+type T struct{ A int }
+
+type Iface interface {
+	M(f func(x T) T, s struct{ V T }) error
+}
+`),
+		pkgSource("impl/impl.go", "impl", `package impl
+
+import "example.com/iface"
+
+type Impl struct{}
+
+func (Impl) M(f func(x iface.T) iface.T, s struct{ V iface.T }) error { return nil }
+`),
+	}
+	want := []Hit{
+		{File: "impl/impl.go", Line: 5, Note: "covers Iface: M(func(x iface.T) iface.T, struct{V iface.T}) error"},
+	}
+	if got := Implementations(sources, "Iface"); !reflect.DeepEqual(got, want) {
+		t.Errorf("Implementations = %+v, want %+v", got, want)
+	}
+}
+
+// TestImplementationsCompositeNormalize drives the remaining normalize
+// branches (map, chan, slice, ellipsis, paren, index) through composite
+// parameter types, confirming they normalize identically across packages.
+func TestImplementationsCompositeNormalize(t *testing.T) {
+	sources := []extractor.Source{
+		pkgSource("iface/iface.go", "iface", `package iface
+
+type T struct{ A int }
+
+type Pair[K, V any] struct{}
+
+type Iface interface {
+	M(x map[string]T, c chan T, s []T, p (T), g Pair[int, string], v ...T) error
+}
+`),
+		pkgSource("impl/impl.go", "impl", `package impl
+
+import "example.com/iface"
+
+type Impl struct{}
+
+func (Impl) M(x map[string]iface.T, c chan iface.T, s []iface.T, p (iface.T), g iface.Pair[int, string], v ...iface.T) error {
+	return nil
+}
+`),
+	}
+	got := Implementations(sources, "Iface")
+	if len(got) != 1 {
+		t.Fatalf("Implementations = %+v, want exactly one hit", got)
+	}
+	if got[0].File != "impl/impl.go" {
+		t.Errorf("File = %q, want impl/impl.go", got[0].File)
+	}
+	// The normalized signature must qualify every bare T with iface and
+	// keep universe types (int, string) bare.
+	if !strings.Contains(got[0].Note, "map[string]iface.T") ||
+		!strings.Contains(got[0].Note, "chan iface.T") ||
+		!strings.Contains(got[0].Note, "[]iface.T") ||
+		!strings.Contains(got[0].Note, "...iface.T") ||
+		!strings.Contains(got[0].Note, "(iface.T)") ||
+		!strings.Contains(got[0].Note, "iface.Pair[int, string]") {
+		t.Errorf("Note = %q, missing expected normalized composite types", got[0].Note)
+	}
+	if strings.Contains(got[0].Note, " T)") || strings.Contains(got[0].Note, " T,") {
+		t.Errorf("Note = %q, contains an unqualified bare T", got[0].Note)
+	}
+}
+
 func TestUnparseableSkipped(t *testing.T) {
 	bad := []extractor.Source{
 		inlineSource("broken.go", "package p\n\ntype Broken struct {\n\tthis is not valid go (((\n}\n"),
