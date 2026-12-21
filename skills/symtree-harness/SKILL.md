@@ -1,24 +1,27 @@
 ---
 name: symtree-harness
-description: "Orchestration harness for multi-step Go tasks: the coordinator slices work via symtree metadata, delegates to sterile subagents with Context Packs, and runs a two-stage review gate. Use when planning, implementing, or refactoring work that must be split across subagents (Hermes delegate_task, Claude Code subagents, OpenAI Codex)."
-version: 0.1.0
+description: "Orchestration harness for multi-step code tasks: the coordinator slices work via symtree metadata, delegates to sterile subagents with Context Packs, and runs a two-stage review gate. Use when planning, implementing, or refactoring work that must be split across subagents (Hermes delegate_task, Claude Code subagents, OpenAI Codex)."
+version: 0.1.1
 author: Alexey Matvievsky (matvievsky), Hermes Agent
 license: MIT
 platforms: [linux, macos]
 metadata:
   hermes:
-    tags: [Go, orchestration, delegation, subagents, planning, review]
+    tags: [orchestration, delegation, subagents, planning, review]
     related_skills: [symtree]
 ---
 
 # Symtree Harness
 
-Orchestration procedure for strict subagent execution on Go repos. The
+Orchestration procedure for strict subagent execution on code repositories. The
 coordinator plans, slices, delegates, and reviews — it never implements.
 The tool interface (every symtree flag, output format, limits) lives in one
 place: the `symtree` skill (`skills/symtree/SKILL.md`) — the single source
 of truth. This skill is process only: when, why, and in what order to call
 symtree. Never restate flag semantics here; link to the symtree skill.
+Wording stays language-agnostic: this skill never names a language's
+toolchain; verification gates and stub-marker vocabulary come from the
+target repo and the symtree skill, never hardcoded here.
 
 ## Roles
 
@@ -36,7 +39,7 @@ symtree. Never restate flag semantics here; link to the symtree skill.
   `-callers`, `-impl`, `-refs`; build briefs with `-def`.
 - Code-level claims require the tree — whether you are answering a user's
   question or reporting a finding, with or without workers running. Before
-  stating what Go code does or contains, ground it in a symtree slice (unless
+  stating what the code does or contains, ground it in a symtree slice (unless
   the exact file/slice is already in the current uncompacted context). If not
   grounded, label the claim "doc-grounded, not verified against code" — never
   present contract/intended behavior as actual behavior, and never let package
@@ -85,7 +88,7 @@ Pack exactly four blocks — nothing from your own history:
 
 ```
 Objective & Constraints: <one atomic goal>. Invariants: <project rules,
-e.g. stdlib only / existing interfaces; do not touch files outside
+e.g. no new dependencies / existing interfaces; do not touch files outside
 <list>>.
 
 Package Map:
@@ -95,8 +98,9 @@ Exact Target Source:
 <paste symtree -def <SymA,SymB> . output verbatim; for refactors add the
 exact call-site lines from symtree -refs <Sym> .>
 
-Verification & Output: run `go test -race ./... && make fmt vet` (or the
-repo's focused command). Return ≤10 lines: changed files, symbols
+Verification & Output: run the repo's verification gates — exact commands
+from the repo's own docs (AGENTS.md / Makefile / CI), filled in per repo
+by the coordinator; never hardcoded here. Return ≤10 lines: changed files, symbols
 added/changed, test result, any STUB left. No prose, no history.
 ```
 
@@ -133,9 +137,10 @@ Stage 1 — Spec Compliance (was what was ordered done?):
 Stage 2 — Code Quality & Invariants (was it done well?):
 
 - `symtree -calls -pkg <changed_pkg> .` — no leftover STUB markers
-  (panic/todo/nobod), no new cross-package dependencies.
+  (marker vocabulary: see the symtree skill), no new cross-package dependencies.
 - `symtree -def <ChangedSymbols> .` — targeted look at changed functions.
-- `go test -race ./...` and `make fmt vet` green.
+- The repo's verification gates (formatter, linter, tests — exact commands
+  per the repo's docs) green.
 - Fail → fix subagent or fresh reviewer; re-run both stages. No self-review.
 
 **Reviewer subagent output contract.** When the gate runs as a separate reviewer
