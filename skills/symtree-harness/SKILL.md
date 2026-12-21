@@ -66,8 +66,13 @@ Before touching an interface or public signature:
 1. `symtree -impl <Iface> .` and `symtree -refs <Sym> .` — recover the full
    blast radius; interface dispatch is invisible to plain grep.
 2. Contracts affected → task #1 changes ONLY the interface/types file.
-3. Only after #1 lands: parallel subagents update implementations and call
-   sites, one per disjoint file set.
+3. Only after #1 lands: implementations and call sites update in disjoint
+   slices, dispatched one at a time (owner rule: strictly sequential,
+   never parallel subagents).
+4. Verify every prescribed edit's precondition from metadata before
+   dispatch (`symtree -def <Type>` shows where a type is still declared):
+   an alias/unification step whose old declaration survives elsewhere
+   fails the build — a wrong brief, not a faulty worker.
 
 ## Stop-and-Split Triggers
 
@@ -96,8 +101,10 @@ Exact Target Source:
 exact call-site lines from symtree -refs <Sym> .>
 
 Verification & Output: run `go test -race ./... && make fmt vet` (or the
-repo's focused command). Return ≤10 lines: changed files, symbols
-added/changed, test result, any STUB left. No prose, no history.
+repo's focused command); `make fmt` must be idempotent — after the final
+commit `git status` shows no reformatting. Return ≤10 lines: changed
+files, symbols added/changed, test result, any STUB left. No prose, no
+history.
 ```
 
 ## Worker Brief Discipline (anti-loop)
@@ -135,7 +142,18 @@ Stage 2 — Code Quality & Invariants (was it done well?):
 - `symtree -calls -pkg <changed_pkg> .` — no leftover STUB markers
   (panic/todo/nobod), no new cross-package dependencies.
 - `symtree -def <ChangedSymbols> .` — targeted look at changed functions.
-- `go test -race ./...` and `make fmt vet` green.
+- `go test -race ./...` and `make fmt vet` green; `make fmt` idempotent —
+  a worker that ran vet but not fmt ships unformatted code.
+- Zero panic-based error paths: the convention returns errors, never
+  panics — symtree's own detector marks `panic()` as STUB.
+- Output-preserving refactor: golden tests alone are not evidence. Before
+  the first commit, fingerprint every output mode (md5 per mode on a
+  fixed fixture) plus the binary hash; after the slice, rebuild and
+  compare mode-by-mode, normalizing volatile fields like timestamps.
+- Worker deviations from the brief are adjudicated, never absorbed: a
+  sound one (e.g. tests moved into a lower package cannot import the old
+  one — import cycle — so fixtures get rebuilt by hand) is accepted with
+  the reason recorded; an unexplained one fails Stage 1.
 - Fail → fix subagent or fresh reviewer; re-run both stages. No self-review.
 
 **Reviewer subagent output contract.** When the gate runs as a separate reviewer
@@ -149,9 +167,11 @@ than summarizing it for the owner.
 
 ## Loop
 
-Plan → measure → dispatch one worker → gate → next. Sequential unless file
-sets are disjoint. After each accepted task, regenerate the symtree slice
-for the next one — the tree is derived state, never stale.
+Plan → measure → dispatch one worker → gate → next. Strictly sequential —
+one subagent at a time even when file sets are disjoint (owner rule);
+disjointness guides slicing, never parallelism. After each accepted task,
+regenerate the symtree slice for the next one — the tree is derived state,
+never stale.
 
 ## Response Checkpoint
 
