@@ -75,10 +75,73 @@ func (t T) M() {}
 				t.Fatal(err)
 			}
 			sym := findSym(t, tree, "m", tt.caller)
-			if len(sym.Calls) != 1 || sym.Calls[0] != "T.M" {
-				t.Errorf("%s.Calls = %v, want [T.M]", tt.caller, sym.Calls)
+			// Method callees are receiver-qualified with the package,
+			// matching the -def convention pkg.Type.Method.
+			if len(sym.Calls) != 1 || sym.Calls[0] != "m.T.M" {
+				t.Errorf("%s.Calls = %v, want [m.T.M]", tt.caller, sym.Calls)
 			}
 		})
+	}
+}
+
+// TestCallsSameNameMethodsNoCrossing verifies that two methods sharing a name
+// on different receiver types get separate edge buckets: each resolves only to
+// its own helper. Under the old base-name keying (pkg#Name) both methods shared
+// one bucket, so each picked up both helpers and this test fails against that
+// behaviour (every Run would carry two calls instead of one).
+func TestCallsSameNameMethodsNoCrossing(t *testing.T) {
+	const src = `package m
+
+type Alpha struct{}
+type Beta struct{}
+
+func helperA() {}
+func helperB() {}
+
+func (a *Alpha) Run() { helperA() }
+func (b *Beta) Run() { helperB() }
+`
+	tests := []struct {
+		recv   string // receiver type named in the method signature
+		callee string // the only callee this method may have
+	}{
+		{"Alpha", "m.helperA"},
+		{"Beta", "m.helperB"},
+	}
+	dir := t.TempDir()
+	writeFile(t, dir, "m/m.go", src)
+	tree, err := Extract(dir, Options{WithCalls: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var runs []Symbol
+	for _, p := range tree.Packages {
+		if p.Path != "m" {
+			continue
+		}
+		for _, s := range p.Symbols {
+			if s.Kind == "method" && s.Name == "Run" {
+				runs = append(runs, s)
+			}
+		}
+	}
+	if len(runs) != len(tests) {
+		t.Fatalf("got %d methods named Run, want %d", len(runs), len(tests))
+	}
+	for _, tt := range tests {
+		var found bool
+		for _, s := range runs {
+			if !strings.Contains(s.Signature, tt.recv) {
+				continue
+			}
+			found = true
+			if len(s.Calls) != 1 || s.Calls[0] != tt.callee {
+				t.Errorf("%s.Run.Calls = %v, want [%s]", tt.recv, s.Calls, tt.callee)
+			}
+		}
+		if !found {
+			t.Errorf("method Run on receiver %s not found", tt.recv)
+		}
 	}
 }
 

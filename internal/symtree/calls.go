@@ -3,8 +3,11 @@ package symtree
 // Call-graph resolution lives here. When Options.WithCalls is set, Extract
 // records every statically visible call site during the per-file walk and,
 // once all packages of the module have been collected, resolves each site to
-// at most one edge of the form "pkgPath.Name". Edges are deduplicated, sorted
-// lexicographically per caller, and stored in Symbol.Calls.
+// at most one edge. Identities are receiver-qualified: functions are
+// "pkgPath.Name" and methods are "pkgPath.Type.Name", on both the caller and
+// the callee side, so same-named methods on different types keep separate
+// edge buckets. Edges are deduplicated, sorted lexicographically per caller,
+// and stored in Symbol.Calls.
 
 import (
 	"go/ast"
@@ -14,13 +17,14 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // callSite is one call occurrence inside a function body. Calls made by
 // nested function literals are attributed to the enclosing FuncDecl.
 type callSite struct {
 	pkg      string            // package path of the caller
-	caller   string            // pkg + "#" + owning symbol name, exactly as collect stores it
+	caller   string            // receiver-qualified caller key: pkg + "#" + Name for functions, pkg + "#" + Type + "." + Name for methods
 	bare     string            // bare identifier call target ("" for selector calls)
 	recv     string            // receiver identifier of a selector call ("" when the receiver is not a plain identifier)
 	sel      string            // selected name of a selector call
@@ -129,6 +133,9 @@ func (r *callRecorder) recordFunc(pkg string, d *ast.FuncDecl, imports map[strin
 	caller := pkg + "#" + d.Name.Name
 	localTypes := map[string]string{}
 	if t, ok := receiverType(d.Recv); ok {
+		// Methods get a receiver-qualified caller key so that
+		// same-named methods on different types do not share a bucket.
+		caller = pkg + "#" + t + "." + d.Name.Name
 		for _, n := range d.Recv.List[0].Names {
 			localTypes[n.Name] = t
 		}
@@ -216,7 +223,16 @@ func (r *callRecorder) resolve(tree *Tree) {
 			if sym.Kind != "func" && sym.Kind != "method" {
 				continue
 			}
-			set := edges[p.Path+"#"+sym.Name]
+			// Methods are keyed by receiver type, recovered from the
+			// signature, to match the receiver-qualified caller key
+			// recorded at walk time.
+			key := p.Path + "#" + sym.Name
+			if sym.Kind == "method" {
+				if recv, ok := methodReceiverFromSignature(sym.Signature); ok {
+					key = p.Path + "#" + recv + "." + sym.Name
+				}
+			}
+			set := edges[key]
 			if len(set) == 0 {
 				continue
 			}
@@ -267,7 +283,7 @@ func (r *callRecorder) edge(s callSite) (string, bool) {
 		// package: ambiguous, so no edge.
 		return "", false
 	}
-	return t + "." + s.sel, true
+	return s.pkg + "." + t + "." + s.sel, true
 }
 
 // mapImport maps an import path to a tree package path: the remainder of the
@@ -320,6 +336,56 @@ func receiverType(recv *ast.FieldList) (string, bool) {
 		return "", false
 	}
 	return simpleTypeName(recv.List[0].Type)
+}
+
+// methodReceiverFromSignature extracts the receiver type name from a method
+// signature of the form "func (t Type) Name(...)", "func (*Type) Name(...)",
+// or "func (Type) Name(...)". It reports false for free-function signatures
+// and for receivers that are not a single identifier (generics, qualified
+// names, ...), so callers can fall back to the bare-name key.
+func methodReceiverFromSignature(sig string) (string, bool) {
+	rest, ok := strings.CutPrefix(sig, "func ")
+	if !ok {
+		return "", false
+	}
+	rest = strings.TrimSpace(rest)
+	if !strings.HasPrefix(rest, "(") {
+		return "", false
+	}
+	end := strings.Index(rest, ")")
+	if end < 0 {
+		return "", false
+	}
+	fields := strings.Fields(rest[1:end])
+	if len(fields) == 0 || len(fields) > 2 {
+		return "", false
+	}
+	ty := strings.TrimPrefix(fields[len(fields)-1], "*")
+	if !isSimpleIdent(ty) {
+		return "", false
+	}
+	return ty, true
+}
+
+// isSimpleIdent reports whether s is a single Go identifier: it starts with a
+// letter or underscore and continues with letters, digits, or underscores.
+func isSimpleIdent(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		switch {
+		case i == 0:
+			if !unicode.IsLetter(r) && r != '_' {
+				return false
+			}
+		default:
+			if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // simpleTypeName returns the identifier of a type expression with at most one
