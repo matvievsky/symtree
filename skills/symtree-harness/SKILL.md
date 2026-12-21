@@ -101,7 +101,8 @@ exact call-site lines from symtree -refs <Sym> .>
 Verification & Output: run the repo's verification gates — exact commands
 from the repo's own docs (AGENTS.md / Makefile / CI), filled in per repo
 by the coordinator; never hardcoded here. Return ≤10 lines: changed files, symbols
-added/changed, test result, any STUB left. No prose, no history.
+added/changed, test result, per-item answers to the numbered verification
+matrix, any STUB left. No prose, no history.
 ```
 
 ## Worker Brief Discipline (anti-loop)
@@ -125,6 +126,10 @@ brief:
   a pinpoint follow-up task if it matters.
 - Quantified budget: ≤5 reads for the whole task; after that,
   implement-and-flag.
+- Number every verification/smoke item in the brief and require the return
+  to answer each item by number — per-item PASS/FAIL is what makes a worker
+  report auditable, and it surfaces flagged gaps (e.g. "target not
+  reproducible") with a substitute proof instead of silence.
 
 ## Two-Stage Review Gate (after every worker)
 
@@ -141,6 +146,17 @@ Stage 2 — Code Quality & Invariants (was it done well?):
 - `symtree -def <ChangedSymbols> .` — targeted look at changed functions.
 - The repo's verification gates (formatter, linter, tests — exact commands
   per the repo's docs) green.
+- Re-run the brief's numbered verification matrix yourself before accepting
+  — the worker's PASS is a claim, not evidence.
+- Byte-identity comparisons must strip time-varying header lines first
+  (a generation-timestamp line differs between runs seconds apart, so a raw
+  md5 across different moments is meaningless): diff or hash with the
+  timestamp line removed (e.g. `grep -v _generated` on symtree output), or
+  run both binaries back-to-back within the same second.
+- When a diff changes the SOURCE of a rendered value (raw argument →
+  resolved/canonical name), identity on the common path does not prove the
+  output contract: test the divergence case (qualified/normalized input)
+  explicitly.
 - Fail → fix subagent or fresh reviewer; re-run both stages. No self-review.
 
 **Reviewer subagent output contract.** When the gate runs as a separate reviewer
