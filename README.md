@@ -84,6 +84,7 @@ Flags:
   -ignore p,q   comma-separated ignore patterns, merged with
                 .symtreeignore rules
   -no-ignore    disable .symtreeignore and -ignore (full scan)
+  -lang name    language of the analyzed code (default "go")
   -pkg a,b      comma-separated package-path substrings to include
                 (e.g. -pkg internal/client,internal/apply)
   -calls        resolve statically derivable outgoing call edges per
