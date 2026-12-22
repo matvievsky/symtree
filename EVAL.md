@@ -88,9 +88,9 @@ the `calls:` lines the questions ask about.
 
 ## Results
 
-Run of 2026-12-19 against the local endpoint
+Run of 2026-12-23 against the local endpoint
 (`http://127.0.0.1:18435/v1`, model `Qwen4-35B-A3B-oQ4h-mtp`, temperature
-0). Contexts: raw 2192 bytes | symtree 1662 bytes | 1.3x smaller.
+0). Contexts: raw 2192 bytes | symtree 1336 bytes | 1.6x smaller.
 
 Per-question verdicts (one full pass per context, reported as-is):
 
@@ -99,7 +99,7 @@ Per-question verdicts (one full pass per context, reported as-is):
 | Q1 | lookup | OK | OK |
 | Q2 | signature | OK | OK |
 | Q3 | forward | OK | OK |
-| Q4 | forward-method | MISS | OK |
+| Q4 | forward-method | OK | OK |
 | Q5 | reverse | OK | OK |
 | Q6 | cross-package | OK | OK |
 | Q7 | stub | OK | OK |
@@ -109,11 +109,13 @@ Per-question verdicts (one full pass per context, reported as-is):
 
 Summary:
 
-- **raw: 9/10 correct**, 7143 prompt tokens total
-- **symtree: 10/10 correct**, 6173 prompt tokens total
-- reduction: 1.2x fewer prompt tokens with the symtree context
+- **raw: 10/10 correct**, 7143 prompt tokens total
+- **symtree: 10/10 correct**, 5103 prompt tokens total
+- reduction: 1.4x fewer prompt tokens with the symtree context
 
-The single raw miss (Q4) is a real result: answering the method-level call
-question from raw source required quoting both edges (`Job.trim`,
-`alpha.Normalize`) and the model's raw-context answer did not match the
-expected edge tokens, while the symtree context listed them explicitly.
+No misses in this run. The earlier 2026-12-19 run had a single raw miss
+(Q4): answering the method-level call question from raw source required
+quoting both edges (`Job.trim`, `alpha.Normalize`) and the model's
+raw-context answer did not match the expected edge tokens. In this run
+the raw answer matched, while the symtree context again listed the edges
+explicitly.

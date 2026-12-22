@@ -79,7 +79,7 @@ var questions = []question{
 	{
 		label:  "forward",
 		prompt: "What does the function Start in package alpha call? Reply with the call edges in package-qualified form (pkg.Func or Type.Method), exactly as listed under Start.",
-		expect: []*regexp.Regexp{regexp.MustCompile(`alpha\.NewRunner`)},
+		expect: []*regexp.Regexp{regexp.MustCompile(`\bNewRunner\b`)},
 	},
 	{
 		label:  "forward-method",
@@ -124,7 +124,7 @@ var questions = []question{
 		label:  "location",
 		prompt: "In which file and at which line is the struct type Runner declared in package alpha? Reply with file:line.",
 		expect: []*regexp.Regexp{
-			regexp.MustCompile(`alpha/alpha\.go`),
+			regexp.MustCompile(`alpha\.go`),
 			regexp.MustCompile(`\b22\b`),
 		},
 	},

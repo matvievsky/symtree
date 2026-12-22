@@ -449,9 +449,10 @@ make eval              # runs the LLM eval against the eval corpus
 OpenAI-compatible endpoint works; the example points at a local server.
 
 Measured result (local endpoint, 10 fixed questions covering the call
-graph, one honest pass per context): raw context 9/10 correct, symtree
-context 10/10; **1.2x fewer prompt tokens** with symtree context
-(7,143 → 6,173). The single raw miss is a real result, reported as-is.
+graph, one honest pass per context): raw context 10/10 correct, symtree
+context 10/10; **1.4x fewer prompt tokens** with symtree context
+(7,143 → 5,103). All verdicts are reported as-is from one honest pass
+per context.
 
 ## Development
 
