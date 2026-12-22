@@ -99,4 +99,8 @@ type Definition struct {
 	StartLine int    `json:"start_line"`
 	EndLine   int    `json:"end_line"`
 	Source    string `json:"source"`
+	// Ignored marks a declaration rescued by the -def ignore fallback: it
+	// was found only in a file the primary scan cut with ignore rules.
+	// omitempty keeps JSON output byte-identical when false.
+	Ignored bool `json:"ignored,omitempty"`
 }

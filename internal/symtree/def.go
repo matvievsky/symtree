@@ -63,21 +63,63 @@ func parseSources(sources []Source) ([]parsedFile, []Warning) {
 // apply to -def as well. A name that matches nothing is reported in
 // DefResult.Missing rather than as an error; malformed entries are rejected
 // with an error.
+//
+// When a name is missing from the ignore-filtered scan and that scan cut
+// files or directories with ignore rules (Options.NoIgnore, .symtreeignore,
+// or Options.IgnorePatterns), Defs re-scans with the rules disabled and
+// resolves the missing names against the wider source set. Declarations
+// found only in ignored files are returned with DefSpec.Ignored set, so
+// Markdown marks them with a trailing " [ignored]" and JSON carries
+// "ignored": true. The fallback never fails the call: if the re-scan errors,
+// the primary result stands. With no ignore rules in effect the counters
+// stay zero, the re-scan never runs, and behavior is byte-identical to a
+// scan without the fallback.
 func Defs(dir string, opts Options, names []string) (*DefResult, error) {
-	sources, warnings, err := Scan(dir, opts)
+	scanRes, err := scan(dir, opts)
 	if err != nil {
 		return nil, err
 	}
-	return defsFromSources(sources, warnings, names)
+	groups, missing, warnings, err := defsFromSources(scanRes.sources, scanRes.warnings, names)
+	if err != nil {
+		return nil, err
+	}
+	// Ignore fallback: a missing name may live in a file the ignore rules
+	// cut. Re-scan with rules disabled and resolve only the missing names;
+	// the counters gate the re-scan, so a plain typo with no rules in
+	// effect never pays for a second parse.
+	if len(missing) > 0 && (scanRes.ignoredFiles > 0 || scanRes.ignoredDirs > 0) {
+		fullOpts := opts
+		fullOpts.NoIgnore = true
+		if fullScan, ferr := scan(dir, fullOpts); ferr == nil {
+			groups, warnings = rescueIgnoredDefs(names, groups, missing, warnings, fullScan)
+		}
+	}
+	res := &DefResult{Warnings: warnings}
+	for i, raw := range names {
+		if groups[i] == nil {
+			if strings.TrimSpace(raw) != "" {
+				res.Missing = append(res.Missing, raw)
+			}
+			continue
+		}
+		res.Found = append(res.Found, groups[i]...)
+	}
+	return res, nil
 }
 
-// defsFromSources is the shared core of Defs and GoExtractor.ExtractDef: it
-// resolves every entry of names against already-scanned sources, keeping the
-// request order and appending scan and parse warnings to the result.
-func defsFromSources(sources []Source, scanWarnings []Warning, names []string) (*DefResult, error) {
+// defsFromSources is the resolution core of Defs: it resolves every entry of
+// names against already-scanned sources, keeping the request order, and
+// returns one match group per request entry — groups[i] holds the sorted
+// matches for names[i], nil when the name matched nothing or was blank —
+// plus the request indices of the names that matched nothing, in request
+// order. Grouping per name lets the ignore fallback in Defs interleave
+// rescued declarations at their request position instead of appending them.
+// GoExtractor.ExtractDef mirrors this matching for single queries.
+func defsFromSources(sources []Source, scanWarnings []Warning, names []string) ([][]DefSpec, []int, []Warning, error) {
 	files, parseWarnings := parseSources(sources)
 	warnings := append(scanWarnings, parseWarnings...)
-	res := &DefResult{Warnings: warnings}
+	groups := make([][]DefSpec, len(names))
+	var missing []int
 	find := func(q defQuery) []DefSpec {
 		var matches []DefSpec
 		for _, pf := range files {
@@ -88,13 +130,13 @@ func defsFromSources(sources []Source, scanWarnings []Warning, names []string) (
 		}
 		return matches
 	}
-	for _, raw := range names {
+	for i, raw := range names {
 		if strings.TrimSpace(raw) == "" {
 			continue
 		}
 		q, perr := parseDefName(raw)
 		if perr != nil {
-			return nil, fmt.Errorf("symbol %q: %w", raw, perr)
+			return nil, nil, nil, fmt.Errorf("symbol %q: %w", raw, perr)
 		}
 		matches := find(q)
 		if len(matches) == 0 && q.pkg == "" && q.recv != "" {
@@ -104,21 +146,86 @@ func defsFromSources(sources []Source, scanWarnings []Warning, names []string) (
 			matches = find(defQuery{pkg: q.recv, name: q.name})
 		}
 		if len(matches) == 0 {
-			res.Missing = append(res.Missing, raw)
+			missing = append(missing, i)
 			continue
 		}
-		sort.Slice(matches, func(i, j int) bool {
-			if matches[i].Pkg != matches[j].Pkg {
-				return matches[i].Pkg < matches[j].Pkg
-			}
-			if matches[i].File != matches[j].File {
-				return matches[i].File < matches[j].File
-			}
-			return matches[i].StartLine < matches[j].StartLine
-		})
-		res.Found = append(res.Found, matches...)
+		sortDefs(matches)
+		groups[i] = matches
 	}
-	return res, nil
+	return groups, missing, warnings, nil
+}
+
+// sortDefs orders declaration matches deterministically by package path,
+// file, and start line.
+func sortDefs(matches []DefSpec) {
+	sort.Slice(matches, func(i, j int) bool {
+		if matches[i].Pkg != matches[j].Pkg {
+			return matches[i].Pkg < matches[j].Pkg
+		}
+		if matches[i].File != matches[j].File {
+			return matches[i].File < matches[j].File
+		}
+		return matches[i].StartLine < matches[j].StartLine
+	})
+}
+
+// rescueIgnoredDefs re-resolves the missing names against the full
+// (no-ignore) scan and merges the outcome into groups: names found only in
+// files the primary scan cut get their matches marked Ignored and placed at
+// their request position; names the full scan also misses keep a nil group
+// and stay in Missing. The full scan's warnings are merged in, deduplicated
+// by file and error: the re-scan re-warns on the same broken files the
+// primary scan already reported.
+func rescueIgnoredDefs(names []string, groups [][]DefSpec, missing []int, warnings []Warning, full *scanResult) ([][]DefSpec, []Warning) {
+	missingNames := make([]string, len(missing))
+	for j, i := range missing {
+		missingNames[j] = names[i]
+	}
+	fullGroups, _, fullWarnings, err := defsFromSources(full.sources, full.warnings, missingNames)
+	if err != nil {
+		// Unreachable: every name parsed cleanly in the primary pass.
+		return groups, warnings
+	}
+	warnings = mergeWarnings(warnings, fullWarnings)
+	for j, i := range missing {
+		matches := fullGroups[j]
+		if len(matches) == 0 {
+			continue
+		}
+		for k := range matches {
+			matches[k].Ignored = true
+		}
+		groups[i] = matches
+	}
+	return groups, warnings
+}
+
+// mergeWarnings appends the extra warnings to base, dropping any (File, Err)
+// pair already present: the no-ignore re-scan re-warns on the same broken
+// files, and a warning must never be reported twice.
+func mergeWarnings(base, extra []Warning) []Warning {
+	seen := make(map[string]bool, len(base))
+	for _, w := range base {
+		seen[warningKey(w)] = true
+	}
+	for _, w := range extra {
+		key := warningKey(w)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		base = append(base, w)
+	}
+	return base
+}
+
+// warningKey is the deduplication key of a warning: its file path and the
+// text of its error.
+func warningKey(w Warning) string {
+	if w.Err == nil {
+		return w.File
+	}
+	return w.File + "\x00" + w.Err.Error()
 }
 
 // parseDefName parses one -def entry into a package filter, a normalized
@@ -298,7 +405,11 @@ func defFromNode(fset *token.FileSet, src Source, doc *ast.CommentGroup, node as
 // code block.
 func (r *DefResult) Markdown(w io.Writer) {
 	for _, d := range r.Found {
-		fmt.Fprintf(w, "## %s.%s — %s:%d-%d\n\n", d.Pkg, d.Name, d.File, d.StartLine, d.EndLine)
+		if d.Ignored {
+			fmt.Fprintf(w, "## %s.%s — %s:%d-%d [ignored]\n\n", d.Pkg, d.Name, d.File, d.StartLine, d.EndLine)
+		} else {
+			fmt.Fprintf(w, "## %s.%s — %s:%d-%d\n\n", d.Pkg, d.Name, d.File, d.StartLine, d.EndLine)
+		}
 		fmt.Fprintf(w, "```go\n%s\n```\n\n", strings.TrimRight(d.Source, "\n"))
 	}
 }

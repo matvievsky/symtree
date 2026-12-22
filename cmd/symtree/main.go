@@ -179,8 +179,10 @@ func main() {
 			}
 		}
 		defs, derr := symtree.Defs(root, symtree.Options{
-			IncludeTests: *withTests,
-			PkgFilter:    *pkgFilter,
+			IncludeTests:   *withTests,
+			PkgFilter:      *pkgFilter,
+			IgnorePatterns: symtree.SplitIgnoreList(*ignoreFlag),
+			NoIgnore:       *noIgnore,
 		}, names)
 		if derr != nil {
 			fmt.Fprintf(os.Stderr, "symtree: def: %v\n", derr)
