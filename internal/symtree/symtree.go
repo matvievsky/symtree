@@ -20,6 +20,16 @@ import (
 	"time"
 )
 
+// scanResult carries the outputs of one directory walk: the selected
+// sources, the warnings collected along the way, and the counts of files
+// and directories cut by ignore rules.
+type scanResult struct {
+	sources      []Source
+	warnings     []Warning
+	ignoredFiles int
+	ignoredDirs  int
+}
+
 // Scan walks dir and returns every Go source file Extract would parse, in
 // walk order, with file contents loaded. It applies the same rules as the
 // original tool:
@@ -31,36 +41,82 @@ import (
 //   - _test.go files are skipped unless Options.IncludeTests is set;
 //   - files whose package path does not match Options.PkgFilter are skipped.
 //
+// On top of those rules, the .symtreeignore file at the scan root and
+// Options.IgnorePatterns cut matching files and directories (disabled by
+// Options.NoIgnore); builtin directory skips are never counted as ignored.
+//
 // Files that cannot be read produce a Warning and are skipped. Scan is
 // exported so benchmarks and the evaluation tool can reuse the exact
 // file-selection semantics (e.g. to measure raw source size) without
 // duplicating the walk logic.
 func Scan(dir string, opts Options) ([]Source, []Warning, error) {
-	abs, err := filepath.Abs(dir)
+	res, err := scan(dir, opts)
 	if err != nil {
 		return nil, nil, err
 	}
-	var sources []Source
-	var warnings []Warning
+	return res.sources, res.warnings, nil
+}
+
+// scan is the walk core behind Scan: it selects the Go sources as above and
+// additionally applies the ignore rules, counting the files and directories
+// they cut. The ignore matcher is built once per scan: the .symtreeignore
+// file at the scan root (a missing file contributes nothing) plus
+// opts.IgnorePatterns, unless opts.NoIgnore disables rules entirely.
+//
+// Counting semantics: builtin directory skips (.git, vendor, ...) are
+// skipped without incrementing any counter; an ignored directory is pruned
+// with filepath.SkipDir and counted once in ignoredDirs, regardless of its
+// contents (files inside the pruned subtree are never tested). ignoredFiles
+// counts only target-language files: the .go extension gate runs before the
+// ignore check, so a non-Go file matching a rule is excluded by the language
+// filter and not counted — the "ignored files" figure must not suggest code
+// files are hidden when only docs or logs were filtered. An empty matcher
+// ignores nothing and leaves both counters at zero, keeping output identical
+// to a scan without ignore rules.
+func scan(dir string, opts Options) (*scanResult, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	matcher := newIgnoreMatcher(nil)
+	if !opts.NoIgnore {
+		patterns, ferr := loadIgnoreFile(abs)
+		if ferr != nil {
+			return nil, ferr
+		}
+		patterns = append(patterns, opts.IgnorePatterns...)
+		matcher = newIgnoreMatcher(patterns)
+	}
+	res := &scanResult{}
 	werr := filepath.Walk(abs, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil // unreadable entries are skipped, matching the original
 		}
+		rel, rerr := filepath.Rel(abs, path)
+		if rerr != nil {
+			rel = path
+		}
+		relSlash := filepath.ToSlash(rel)
 		if info.IsDir() {
 			if isSkippedDir(info.Name()) {
+				return filepath.SkipDir
+			}
+			// The scan root itself is never tested against the rules.
+			if rel != "." && matcher.ignored(relSlash, true) {
+				res.ignoredDirs++
 				return filepath.SkipDir
 			}
 			return nil
 		}
 		if !strings.HasSuffix(path, ".go") {
+			return nil // language gate first: non-Go files are never counted
+		}
+		if matcher.ignored(relSlash, false) {
+			res.ignoredFiles++
 			return nil
 		}
 		if strings.HasSuffix(path, "_test.go") && !opts.IncludeTests {
 			return nil
-		}
-		rel, rerr := filepath.Rel(abs, path)
-		if rerr != nil {
-			rel = path
 		}
 		pkg := filepath.Dir(rel)
 		if pkg == "." {
@@ -71,22 +127,24 @@ func Scan(dir string, opts Options) ([]Source, []Warning, error) {
 		}
 		code, rerr := os.ReadFile(path)
 		if rerr != nil {
-			warnings = append(warnings, Warning{File: path, Err: rerr})
+			res.warnings = append(res.warnings, Warning{File: path, Err: rerr})
 			return nil
 		}
-		sources = append(sources, Source{Path: path, Rel: rel, Pkg: pkg, Code: code})
+		res.sources = append(res.sources, Source{Path: path, Rel: rel, Pkg: pkg, Code: code})
 		return nil
 	})
 	if werr != nil {
-		return nil, nil, werr
+		return nil, werr
 	}
-	sort.Slice(sources, func(i, j int) bool { return sources[i].Path < sources[j].Path })
-	return sources, warnings, nil
+	sort.Slice(res.sources, func(i, j int) bool { return res.sources[i].Path < res.sources[j].Path })
+	return res, nil
 }
 
 // Extract scans dir and builds the symbol tree. Per-file read and parse
 // failures are recorded in Tree.Warnings and do not abort the scan. An error
-// is returned only if the directory path cannot be made absolute.
+// is returned only if the directory path cannot be made absolute. The
+// ignored-file and ignored-dir counts collected by the scan are reported on
+// the tree.
 func Extract(dir string, opts Options) (*Tree, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -100,11 +158,14 @@ func Extract(dir string, opts Options) (*Tree, error) {
 		scanOpts.PkgFilter = ""
 		rec = newCallRecorder(readModulePath(abs))
 	}
-	sources, scanWarnings, err := Scan(abs, scanOpts)
+	res, err := scan(abs, scanOpts)
 	if err != nil {
 		return nil, err
 	}
-	return buildTree(abs, sources, scanWarnings, opts, rec), nil
+	tree := buildTree(abs, res.sources, res.warnings, opts, rec)
+	tree.IgnoredFiles = res.ignoredFiles
+	tree.IgnoredDirs = res.ignoredDirs
+	return tree, nil
 }
 
 // buildTree is the shared core of Extract and GoExtractor.Extract: it turns
