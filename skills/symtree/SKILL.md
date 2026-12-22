@@ -1,7 +1,7 @@
 ---
 name: symtree
 description: "Map a Go codebase: symbols, signatures, stubs, call edges, definitions, implementations, references."
-version: 0.2.0
+version: 0.3.0
 author: Alexey Matvievsky / matvievsky, Hermes Agent
 license: MIT
 platforms: [linux, macos]
