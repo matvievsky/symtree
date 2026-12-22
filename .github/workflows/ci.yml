@@ -1,7 +1,8 @@
 # symtree CI — formatting, vet, unit tests with coverage, LSP integration
-# tests, quick benchmarks, and a build. Zero third-party actions: only
-# actions/checkout and actions/setup-go. The coverage badge is a plain SVG
-# template generated in-shell — no coverage SaaS, no external services.
+# tests, quick benchmarks, a build, and a SkillShield security scan of the
+# published skill. Zero third-party actions: only actions/checkout and
+# actions/setup-go. The coverage badge is a plain SVG template generated
+# in-shell — no coverage SaaS, no external services.
 name: CI
 
 on:
@@ -85,6 +86,24 @@ jobs:
             echo "::error::LSP integration tests were skipped — gopls must be on PATH"
             exit 1
           fi
+
+  skill-scan:
+    name: Skill security scan (SkillShield)
+    runs-on: [self-hosted, symtree]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure uv is available
+        run: |
+          if ! command -v uvx >/dev/null 2>&1; then
+            curl -LsSf https://astral.sh/uv/install.sh | sh
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Scan skills/symtree (fails on medium+ findings)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uvx skillshield@latest scan skills/symtree --fail-on medium
 
   coverage-badge:
     needs: test
