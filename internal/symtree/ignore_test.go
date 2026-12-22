@@ -127,9 +127,9 @@ func TestSplitIgnoreList(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.value, func(t *testing.T) {
-			got := splitIgnoreList(tc.value)
+			got := SplitIgnoreList(tc.value)
 			if !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("splitIgnoreList(%q) = %q, want %q", tc.value, got, tc.want)
+				t.Errorf("SplitIgnoreList(%q) = %q, want %q", tc.value, got, tc.want)
 			}
 		})
 	}

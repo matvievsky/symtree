@@ -2,7 +2,9 @@ package extractor
 
 import (
 	"bytes"
+	"io"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -262,6 +264,70 @@ func TestPkgs(t *testing.T) {
 			tt.tree.Pkgs(&buf)
 			if got := buf.String(); got != tt.want {
 				t.Errorf("Pkgs mismatch\n--- got ---\n%s\n--- want ---\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIgnoredHint(t *testing.T) {
+	tests := []struct {
+		name        string
+		files, dirs int
+		want        string
+	}{
+		{"no counters", 0, 0, ""},
+		{"files only", 3, 0, "_skipped 3 files via .symtreeignore (pass -no-ignore to inspect)_"},
+		{"dirs only", 0, 2, "_skipped 2 dirs via .symtreeignore (pass -no-ignore to inspect)_"},
+		{"both counters", 3, 2, "_skipped 3 files and 2 dirs via .symtreeignore (pass -no-ignore to inspect)_"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tree := mkTree()
+			tree.IgnoredFiles = tt.files
+			tree.IgnoredDirs = tt.dirs
+			if got := tree.ignoredHint(); got != tt.want {
+				t.Errorf("ignoredHint() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIgnoredHintInRenderedOutput(t *testing.T) {
+	const hint = "_skipped 3 files and 2 dirs via .symtreeignore (pass -no-ignore to inspect)_"
+	pkg := Package{Path: "a", Symbols: []Symbol{{Pkg: "a", Kind: "func", Name: "F", Signature: "func F()", File: "a/a.go", Line: 3}}}
+	tests := []struct {
+		name     string
+		render   func(*Tree, io.Writer)
+		files    int
+		dirs     int
+		wantHint bool
+	}{
+		{"markdown shows the hint", (*Tree).Markdown, 3, 2, true},
+		{"pkgs shows the hint", (*Tree).Pkgs, 3, 2, true},
+		{"markdown omits it when both counters are zero", (*Tree).Markdown, 0, 0, false},
+		{"pkgs omits it when both counters are zero", (*Tree).Pkgs, 0, 0, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tree := mkTree(pkg)
+			tree.IgnoredFiles = tt.files
+			tree.IgnoredDirs = tt.dirs
+			var buf bytes.Buffer
+			tt.render(tree, &buf)
+			out := buf.String()
+			if !tt.wantHint {
+				if strings.Contains(out, "skipped") {
+					t.Errorf("no hint expected when both counters are zero:\n%s", out)
+				}
+				return
+			}
+			if !strings.Contains(out, hint+"\n\n") {
+				t.Errorf("hint line missing from output:\n%s", out)
+			}
+			// The hint sits after the metadata line and before the package body.
+			meta, h, body := strings.Index(out, "_generated"), strings.Index(out, hint), strings.Index(out, "## a")
+			if meta < 0 || h < 0 || body < 0 || !(meta < h && h < body) {
+				t.Errorf("hint must follow the metadata line and precede the package body:\n%s", out)
 			}
 		})
 	}

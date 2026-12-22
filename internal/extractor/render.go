@@ -54,7 +54,30 @@ func (t *Tree) Markdown(w io.Writer) {
 	fmt.Fprintf(w, "# symtree — %s\n\n", t.Root)
 	fmt.Fprintf(w, "_generated %s · ~%s tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_\n\n",
 		t.Generated.Format(time.RFC3339), formatTokens(body.Len()/4))
+	if hint := t.ignoredHint(); hint != "" {
+		fmt.Fprintf(w, "%s\n\n", hint)
+	}
 	fmt.Fprint(w, body.String())
+}
+
+// ignoredHint returns the skip note rendered after the metadata line when
+// the scan cut files or directories via ignore rules: only the non-zero
+// counters are shown, joined with "and". The zero value is "" so trees
+// without ignore activity render exactly as before. The phrase names
+// .symtreeignore regardless of whether the rules came from the file or the
+// -ignore flag.
+func (t *Tree) ignoredHint() string {
+	if t.IgnoredFiles == 0 && t.IgnoredDirs == 0 {
+		return ""
+	}
+	var parts []string
+	if t.IgnoredFiles > 0 {
+		parts = append(parts, fmt.Sprintf("%d files", t.IgnoredFiles))
+	}
+	if t.IgnoredDirs > 0 {
+		parts = append(parts, fmt.Sprintf("%d dirs", t.IgnoredDirs))
+	}
+	return fmt.Sprintf("_skipped %s via .symtreeignore (pass -no-ignore to inspect)_", strings.Join(parts, " and "))
 }
 
 // formatTokens renders a rough token estimate: a "k" suffix at and above 1000
@@ -205,6 +228,9 @@ func (t *Tree) Pkgs(w io.Writer) {
 	fmt.Fprintf(w, "# symtree — %s\n\n", t.Root)
 	fmt.Fprintf(w, "_generated %s · package summary · use -pkg to drill into a package_\n\n",
 		t.Generated.Format(time.RFC3339))
+	if hint := t.ignoredHint(); hint != "" {
+		fmt.Fprintf(w, "%s\n\n", hint)
+	}
 	totalSyms, totalStubs := 0, 0
 	for _, p := range t.Packages {
 		types, stubs := 0, 0

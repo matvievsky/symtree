@@ -172,9 +172,9 @@ func loadIgnoreFile(root string) ([]string, error) {
 	return strings.Split(text, "\n"), nil
 }
 
-// splitIgnoreList splits a comma-separated -ignore value into trimmed,
+// SplitIgnoreList splits a comma-separated -ignore value into trimmed,
 // non-empty pattern entries.
-func splitIgnoreList(value string) []string {
+func SplitIgnoreList(value string) []string {
 	if strings.TrimSpace(value) == "" {
 		return nil
 	}

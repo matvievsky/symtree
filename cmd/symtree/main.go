@@ -11,6 +11,9 @@
 //	-with-tests   include _test.go files (excluded by default)
 //	-pkg          comma-separated package-path substrings to include
 //	            (e.g. -pkg internal/client,internal/apply)
+//	-ignore       comma-separated ignore patterns, merged with any
+//	            .symtreeignore file rules
+//	-no-ignore    disable .symtreeignore and -ignore for a full scan
 //	-calls        include resolved outgoing call edges per function
 //	-mermaid      emit the resolved call graph as a mermaid flowchart (implies -calls)
 //	-callers      emit a reverse call index, callee -> callers (implies -calls)
@@ -73,6 +76,8 @@ func main() {
 	lang := flag.String("lang", "go", "language of the analyzed code")
 	withTests := flag.Bool("with-tests", false, "include _test.go")
 	pkgFilter := flag.String("pkg", "", "comma-separated package-path substrings to include")
+	ignoreFlag := flag.String("ignore", "", "comma-separated ignore patterns, merged with .symtreeignore rules")
+	noIgnore := flag.Bool("no-ignore", false, "disable .symtreeignore and -ignore (full scan)")
 	withCalls := flag.Bool("calls", false, "include resolved outgoing call edges per function")
 	asMermaid := flag.Bool("mermaid", false, "emit the call graph as a mermaid flowchart (implies -calls)")
 	asCallers := flag.Bool("callers", false, "emit a reverse call index, callee -> callers (implies -calls)")
@@ -202,9 +207,11 @@ func main() {
 	}
 
 	tree, err := symtree.Extract(root, symtree.Options{
-		IncludeTests: *withTests,
-		PkgFilter:    *pkgFilter,
-		WithCalls:    *withCalls || *asMermaid || *asCallers,
+		IncludeTests:   *withTests,
+		PkgFilter:      *pkgFilter,
+		WithCalls:      *withCalls || *asMermaid || *asCallers,
+		IgnorePatterns: symtree.SplitIgnoreList(*ignoreFlag),
+		NoIgnore:       *noIgnore,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "symtree: abs: %v\n", err)
