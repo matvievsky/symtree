@@ -70,19 +70,18 @@ answer from what is already in context.
    it stamps the module version and lands the binary on PATH
    (`$(go env GOPATH)/bin`):
    `go install github.com/matvievsky/symtree/cmd/symtree@latest`
-   - The module proxy can serve a stale cached pseudo-version, so verify the
-     installed build matches the commit you expect before trusting it:
-     `go version -m "$(command -v symtree)" | awk '$1=="mod"{print $3}'`
-     must end with the `git rev-parse HEAD` prefix. If stale, force a direct
-     fetch: `GOPRIVATE=*** go install ...@latest`.
-   - Exactly one `symtree` must resolve on PATH: a stale manual copy in an
-     earlier-PATH dir (e.g. `~/.local/bin`) shadows `$(go env GOPATH)/bin` —
-     delete it so the `go install` build wins.
+   - Verify what landed (read-only): `go version -m "$(command -v symtree)"`
+     — the `mod` line should show the version you expect. Tagged releases
+     (e.g. `@v0.2.0`) are immutable on the module proxy; if `@latest`
+     resolves to a stale build, install the tagged version instead.
+   - If more than one `symtree` resolves on PATH (an older manual copy in,
+     e.g., `~/.local/bin`, can shadow `$(go env GOPATH)/bin`), report the
+     conflict to the user instead of removing files on your own.
    - Fall back to `go build -o symtree ./cmd/symtree` (workdir=repo checkout)
      only when the module is not fetchable or you need an unpushed local build.
-2. Skill — copy this `skills/symtree/` directory into the agent skills
-   directory under its category subdirectory (e.g.
-   `~/.hermes/skills/software-development/symtree/`) so the agent loads it.
+2. Skill — install through the skills CLI (`npx skills add matvievsky/symtree`
+   or `hermes skills install matvievsky/symtree/symtree`); it places the
+   skill in the agent's skills directory for you.
 
 ## How to Run
 
