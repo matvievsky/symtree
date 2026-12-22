@@ -81,6 +81,9 @@ symtree [flags] <dir>
 Flags:
   -json         emit machine-readable JSON instead of markdown
   -with-tests   include _test.go files (excluded by default)
+  -ignore p,q   comma-separated ignore patterns, merged with
+                .symtreeignore rules
+  -no-ignore    disable .symtreeignore and -ignore (full scan)
   -pkg a,b      comma-separated package-path substrings to include
                 (e.g. -pkg internal/client,internal/apply)
   -calls        resolve statically derivable outgoing call edges per
@@ -122,31 +125,47 @@ Skipped automatically: `.git`, `vendor`, `testdata`, `node_modules`, and
 any dot- or underscore-prefixed directory. Parse failures are reported as
 warnings on stderr; extraction never fails on a broken file.
 
+Scan scope is adjustable with ignore rules: a per-root `.symtreeignore`
+file (one pattern per line) and comma-separated `-ignore` patterns feed
+one matcher, and the last matching rule wins — so a `!` re-include must
+come after the rule it re-includes. The supported gitignore-syntax
+subset: patterns without `/` match a file or directory name at any depth
+(`*.pb.go`, `mocks`); patterns with `/` (or a trailing `/`) match the
+slash-separated path relative to the scan root (`gen/`,
+`internal/mocks/**`); a trailing `/` restricts a rule to directories;
+`**` spans zero or more path segments; `*` and `?` match within one
+segment and `[a-z]` classes are supported; `#` comments and blank lines
+are dropped. `-no-ignore` disables both sources for a full scan. When
+rules cut files or directories, a hint line follows the header metadata:
+`_skipped N files via .symtreeignore (pass -no-ignore to inspect)_`
+(`N files and M dirs` when both counters are non-zero). `-def` still
+resolves ignored declarations and marks them with a trailing
+` [ignored]`. During the `-pkgs` recon phase, move noisy generated code
+into `.symtreeignore` to keep the map focused.
+
 ### Example output
 
 ```markdown
 # symtree — ./bench/testdata/fixture
 
-_generated … · ~7k tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_
+_generated … · ~6.4k tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_
 
-## store  (8 symbols)
+## store (8)
+- interface Store @ store.go:11 · exported
+  - Get(ctx context.Context, key string) ([]byte, error)
+  - Put(ctx context.Context, key string, value []byte) error
+  ...
 
-### types (2)
-
-- `interface Store` — store/store.go:11 · exported
-    - Get(ctx context.Context, key string) ([]byte, error)
-    - Put(ctx context.Context, key string, value []byte) error
-    ...
-
-### funcs/methods (6)
-
-- `func NewMemStore(ttl int) *MemStore` — store/store.go:25 · exported
+- func NewMemStore(ttl int) *MemStore @ store.go:27 · exported
 
 ...
 
-- `func ScanItems(prefix string)` — cache/stubs.go:3 · exported · **STUB:panic**
-- `func ScanKeys(labels map[string]int) int` — cache/stubs.go:8 · exported · **STUB:todo-comment**
-- `func LegacySync(dir string) error` — compat/compat_asm.go:6 · exported · **STUB:nobod**
+- func ScanItems(prefix string) @ stubs.go:3 · exported · **STUB:panic**
+- func ScanKeys(labels map[string]int) int @ stubs.go:8 · exported · **STUB:todo-comment**
+- func LegacySync(dir string) error @ compat_asm.go:6 · exported · **STUB:nobod**
+
+---
+_total: 273 symbols across 23 packages_
 ```
 
 The header's `~N tokens` is a rough budget estimate (output bytes / 4) — check
@@ -158,18 +177,20 @@ JSON output mirrors the same structure (`generated`, `packages[]` with
 `signature`, `file`, `line`, `members`, and `calls` when `-calls` is on).
 
 Method signatures include the receiver. With `-calls`, func/method lines may
-carry an indented call-edges line (sorted, deduplicated per symbol):
+carry an indented call-edges line (two-space indent, sorted and
+deduplicated per symbol):
 
 ```markdown
-- `func (r *Runner) Run(items []string) int` — alpha/alpha.go:34 · exported
-    - calls: Runner.Label, alpha.helperFormat
-- `func (j *Job) Run() string` — beta/beta.go:21 · exported
-    - calls: Job.trim, alpha.Normalize
+- func (r *Runner) Run(items []string) int @ alpha.go:34 · exported
+  - calls: Runner.Label, helperFormat
+- func (j *Job) Run() string @ beta.go:21 · exported
+  - calls: Job.trim, alpha.Normalize
 ```
 
-Edges resolve same-package funcs (`pkgpath.Func`), cross-package funcs
-mapped through the root `go.mod`, and same-package method calls with an
-inferable receiver (`Type.Method`). Builtins, closures, interface-typed
+Same-package package-level funcs render bare (`helperFormat`), same-package
+method calls with an inferable receiver keep `Type.Method` (`Job.trim`),
+and cross-package funcs keep the full `pkg.Func` (`alpha.Normalize`),
+mapped through the root `go.mod`. Builtins, closures, interface-typed
 receivers, external packages, and chained/field selectors are skipped by
 design — absence of an edge does not mean the call does not exist.
 `-pkg` and `-calls` combine: resolution covers the whole module, the filter

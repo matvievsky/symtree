@@ -49,14 +49,14 @@ against the symtree output:
 |---|-------|--------|
 | Q1 | lookup | symbol lookup in a package (`NewRunner`) |
 | Q2 | signature | method signature in receiver-inclusive form `func (r *Runner) Run(items []string) int` |
-| Q3 | forward | forward call graph: what `Start` calls (edge `alpha.NewRunner`) |
+| Q3 | forward | forward call graph — what `Start` calls; the same-package edge now renders bare (`NewRunner`) |
 | Q4 | forward-method | forward call graph for a method: `Job.Run` calls `Job.trim`, `alpha.Normalize` |
 | Q5 | reverse | reverse call graph: who calls `Job.Run` (caller `Dispatch`, read from the calls lines) |
 | Q6 | cross-package | cross-package edge: beta imports alpha and calls `alpha.Normalize` |
 | Q7 | stub | which function is a stub and why (`Reset`, `not implemented` marker) |
 | Q8 | absence-builtin | no call edge for builtins `make`/`len` (expected: no) |
 | Q9 | absence-external | no call edge for stdlib `strings.Split` / field-selector `mu.Lock()` (expected: no) |
-| Q10 | location | file/line location of `struct Runner` (`alpha/alpha.go:22`) |
+| Q10 | location | file/line location of `struct Runner` — now package-relative (`alpha.go:22`) |
 
 ## Scoring
 

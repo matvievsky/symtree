@@ -120,6 +120,11 @@ Flags:
 - `-lsp-direct` — run `gopls serve` without the shared daemon (strict
   sandboxes); combine with `-impl`/`-refs`/`-warmup`.
 - `-with-tests` — include `_test.go` files (excluded by default).
+- `-ignore <pat[,pat...]>` — comma-separated ignore patterns, merged with
+  .symtreeignore rules. A per-root `.symtreeignore` file (gitignore-syntax
+  subset: name patterns, `!` re-includes, trailing `/` for dir-only rules,
+  `#` comments) feeds the same matcher.
+- `-no-ignore` — disable .symtreeignore and -ignore (full scan).
 - `-json` — machine-readable output.
 - `-version` — print `symtree <version>` and exit.
 
@@ -176,16 +181,23 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 - The markdown header carries the root path, a generated timestamp, and a rough
   token-budget estimate (`~N tokens` or `~N.Nk tokens`, body bytes / 4) — check
   it before feeding a slice to a subagent.
-- `## <pkg>` section per package, then `### types` and `### funcs/methods`.
-- Symbol line: `signature` — `file:line` · exported marker · STUB marker.
-  Method signatures include the receiver: `func (s *Store) Flush() error`.
-- Call edges appear under the symbol as an indented line
-  `    - calls: edge, edge` when `-calls` is on and edges exist.
-- Edge shapes: `pkgpath.Func` for in-tree package-level calls (same-package
-  included), `Type.Method` for same-package method calls with an inferable
-  receiver. Sorted and deduplicated per symbol.
-- Stub markers: `STUB:panic`, `STUB:nobod`, `STUB:unsupported-file`,
-  `STUB:not-implemented`, `STUB:todo`, `STUB:todo-comment`.
+- `## <pkg> (N)` section per package, N = the package's symbol count; no
+  `### types` / `### funcs/methods` subheadings. A blank line separates the
+  type block from the func block inside a section.
+- Symbol line: `SIGNATURE @ file:line · exported` — no backticks; `file:line`
+  is package-relative (relative to the package dir). Method signatures include
+  the receiver: `func (s *Store) Flush() error`. Struct/interface members nest
+  two spaces under the symbol: `  - name type`.
+- Call edges appear under the symbol as a two-space-indented line
+  `  - calls: edge, edge` when `-calls` is on and edges exist.
+- Edge shapes: same-package package-level funcs render bare (`NewRunner`);
+  `Type.Method` for same-package method calls with an inferable receiver
+  (`Job.trim`); `pkg.Func` for cross-package calls (`alpha.Normalize`).
+  Sorted and deduplicated per symbol.
+- Stub markers append `· **STUB:MARKER**` to the symbol line: `STUB:panic`,
+  `STUB:nobod`, `STUB:unsupported-file`, `STUB:not-implemented`,
+  `STUB:todo`, `STUB:todo-comment`.
+- Footer: `_total: N symbols across M packages_`.
 
 ## Call Graph (v1 limits)
 
@@ -223,6 +235,8 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 6. Stop signal: if the output exceeds ~300 lines, do NOT read it whole — rerun
    with `-pkg` for the subtree you need. A wall of lines burns context and hides
    the answer.
+7. Noisy generated code bloats the map — during the `-pkgs` recon phase, move
+   it into `.symtreeignore` to keep the package summary focused.
 
 ## Verification
 
