@@ -440,7 +440,7 @@ cases). The full protocol, question list, and per-question results live in
 
 ```sh
 cp .env.example .env   # then edit LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
-make eval              # runs the harness against the eval corpus
+make eval              # runs the LLM eval against the eval corpus
 ```
 
 `.env` is gitignored; only `.env.example` (placeholders) is committed. An
@@ -478,7 +478,7 @@ A commit or push that regresses the benchmarks fails the hook.
 
 ```
 cmd/symtree/       CLI entry point (stdlib flag only)
-cmd/symtree-eval/  optional LLM evaluation harness (separate binary)
+cmd/symtree-eval/  optional LLM evaluation tool (separate binary)
 internal/symtree/  extraction + rendering library, with unit tests
 internal/lspclient/ gopls JSON-RPC client for -impl / -refs / -warmup
 internal/version/  build-time version stamp (ldflags)

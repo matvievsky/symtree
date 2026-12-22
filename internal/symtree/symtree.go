@@ -32,7 +32,7 @@ import (
 //   - files whose package path does not match Options.PkgFilter are skipped.
 //
 // Files that cannot be read produce a Warning and are skipped. Scan is
-// exported so benchmarks and evaluation harnesses can reuse the exact
+// exported so benchmarks and the evaluation tool can reuse the exact
 // file-selection semantics (e.g. to measure raw source size) without
 // duplicating the walk logic.
 func Scan(dir string, opts Options) ([]Source, []Warning, error) {

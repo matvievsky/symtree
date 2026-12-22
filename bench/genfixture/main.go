@@ -1,5 +1,5 @@
 // Command genfixture regenerates the deterministic fixture codebase used by
-// symtree's benchmarks and by the LLM evaluation harness (cmd/symtree-eval).
+// symtree's benchmarks and by the LLM evaluation tool (cmd/symtree-eval).
 //
 // The fixture is checked in under bench/testdata/fixture; this generator is
 // its source of truth. Output is fully deterministic: no timestamps, no wall
@@ -386,7 +386,7 @@ func (g *gen) genPackage(pi int) error {
 
 // --- hand-written special packages -----------------------------------------
 //
-// These carry the fixed symbols the LLM eval harness asks about. Keep them in
+// These carry the fixed symbols the LLM eval asks about. Keep them in
 // sync with the question set in cmd/symtree-eval/main.go.
 
 const storePkg = `// Package store defines the storage contract used across the fixture.
@@ -564,7 +564,7 @@ func LegacyFlush(fd int) error
 `
 
 const utilPkg = `// Package util holds small helpers, including known stubs used by the
-// evaluation harness.
+// evaluation tool.
 package util
 
 import (

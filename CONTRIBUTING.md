@@ -37,7 +37,7 @@ All must pass before a commit is worth pushing:
 2. **Deterministic output.** Same tree in, byte-identical output out. Sort maps before
    rendering; never iterate a map in render order. Mermaid mode is tested for byte-identity.
 3. **Stable output contract.** The markdown/JSON formats are consumed by the Hermes skill
-   and the eval harness; `TestMarkdownGolden` pins the markdown. Update it deliberately,
+   and the eval tool; `TestMarkdownGolden` pins the markdown. Update it deliberately,
    and keep new formats additive.
 4. **Read-only.** symtree inspects via `go/ast`; it must never build, run, write, or modify
    the analyzed code. LSP modes only index and answer queries — still no building or running.

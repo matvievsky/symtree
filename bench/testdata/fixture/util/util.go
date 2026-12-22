@@ -1,5 +1,5 @@
 // Package util holds small helpers, including known stubs used by the
-// evaluation harness.
+// evaluation tool.
 package util
 
 import (
