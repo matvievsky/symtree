@@ -1,0 +1,12 @@
+extends: existence
+message: "Remove filler phrase '%s'; say it directly."
+level: error
+scope: text
+tokens:
+  - basically
+  - simply
+  - just
+  - in order to
+  - please note
+  - note that
+  - actually

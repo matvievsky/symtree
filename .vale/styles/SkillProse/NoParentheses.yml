@@ -1,0 +1,7 @@
+extends: existence
+message: "Avoid explanatory parentheses in prose; move the content into its own bullet or drop it."
+level: error
+scope: text
+nonword: true
+tokens:
+  - '\([^)]+\)'

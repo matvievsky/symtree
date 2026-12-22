@@ -27,8 +27,12 @@ All must pass before a commit is worth pushing:
 | `make vet` | go vet |
 | `make test` | unit tests |
 | `make bench-fast` | quick benchmark subset (also the pre-commit hook) |
+| `make skill-check` | Vale prose lint + SkillShield scan for `skills/` |
 | `make bench` | full benchmark suite (pre-push) |
 | `make eval` | LLM context-effectiveness eval; needs `.env` (see `.env.example`) |
+
+Skill prose rule: SKILL.md prose uses no explanatory parentheses and no filler
+words; Vale enforces it via `make skill-check`.
 
 ## Invariants — do not break
 

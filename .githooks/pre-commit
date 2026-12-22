@@ -1,6 +1,8 @@
 #!/bin/sh
-# symtree pre-commit hook: quick benchmark sanity subset (make-driven).
+# symtree pre-commit hook: benchmark sanity subset + skill checks (make-driven).
 set -e
 cd "$(git rev-parse --show-toplevel)"
 echo "pre-commit: running make bench-fast"
 make bench-fast
+echo "pre-commit: running make skill-check"
+make skill-check

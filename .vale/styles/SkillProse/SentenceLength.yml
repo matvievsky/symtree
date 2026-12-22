@@ -1,0 +1,7 @@
+extends: existence
+message: "Sentence exceeds 25 words; split it."
+level: warning
+scope: sentence
+nonword: true
+tokens:
+  - '\b(\w+\W+){25,}\w+\b'

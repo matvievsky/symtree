@@ -1,7 +1,7 @@
 # symtree — build, test, benchmark, and git hooks.
 #
-# Benchmarks are wired into git hooks via `make hooks`:
-#   pre-commit -> make bench-fast  (quick sanity subset)
+# Benchmarks and skill checks are wired into git hooks via `make hooks`:
+#   pre-commit -> make bench-fast + skill-check
 #   pre-push   -> make bench       (full suite)
 
 GO      ?= go
@@ -16,7 +16,7 @@ CORPUS  := eval/testdata/corpus
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X github.com/matvievsky/symtree/internal/version.Version=$(VERSION)
 
-.PHONY: all build test bench bench-fast hooks fixture eval fmt vet clean
+.PHONY: all build test bench bench-fast skill-check hooks fixture eval fmt vet clean
 
 all: build
 
@@ -41,6 +41,27 @@ bench: fixture
 bench-fast: fixture
 	$(GO) test -run 'TestSymbolCoverage' -bench 'BenchmarkExtract|BenchmarkCompression' -benchtime 100ms -benchmem $(BENCH)
 
+## skill-check: Vale prose lint + SkillShield scan for skills/.
+## Both tools are optional locally: a missing one warns and skips (exit 0).
+## In CI (CI=true) a missing tool is an error. The other check still runs.
+skill-check:
+	@if command -v vale >/dev/null 2>&1; then \
+		vale skills/; \
+	elif [ "$$CI" = "true" ]; then \
+		echo "ERROR: vale not in PATH but CI=true" >&2; \
+		exit 1; \
+	else \
+		echo "WARN: vale not in PATH, skipping"; \
+	fi
+	@if command -v uvx >/dev/null 2>&1; then \
+		uvx skillshield@latest scan skills/symtree --fail-on medium; \
+	elif [ "$$CI" = "true" ]; then \
+		echo "ERROR: uvx not in PATH but CI=true" >&2; \
+		exit 1; \
+	else \
+		echo "WARN: skillshield not in PATH, skipping"; \
+	fi
+
 ## eval: LLM context-effectiveness eval (needs .env; see .env.example).
 ## Runs against the dedicated call-graph corpus; the bench fixture has no
 ## resolvable call edges.
@@ -51,7 +72,7 @@ eval:
 hooks:
 	git config core.hooksPath .githooks
 	chmod +x .githooks/pre-commit .githooks/pre-push
-	@echo "hooks installed: pre-commit -> make bench-fast, pre-push -> make bench"
+	@echo "hooks installed: pre-commit -> make bench-fast + skill-check, pre-push -> make bench"
 
 ## fmt: gofmt all sources
 fmt:

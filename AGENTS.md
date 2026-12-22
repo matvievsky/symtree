@@ -47,10 +47,14 @@ make fmt         # gofmt
 make vet         # go vet
 make test        # go test ./...
 make bench-fast  # quick benchmark subset (also the pre-commit hook)
+make skill-check # Vale prose lint + SkillShield scan for skills/
 ```
 
-- Git hooks (`make hooks`): pre-commit runs `make bench-fast`, pre-push runs the
-  full `make bench`. Do not bypass them.
+SKILL.md prose — no explanatory parentheses, no filler words; run
+`make skill-check` when changing skills.
+
+- Git hooks (`make hooks`): pre-commit runs `make bench-fast` and
+  `make skill-check`, pre-push runs the full `make bench`. Do not bypass them.
 - `make eval` runs the LLM context-effectiveness eval (needs `.env`; see
   `.env.example`). It uses the dedicated call-graph corpus — the bench fixture
   has no resolvable call edges.

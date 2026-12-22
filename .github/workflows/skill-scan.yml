@@ -1,7 +1,7 @@
-# SkillShield security scan of the published skill, as a standalone workflow
-# so the README can show a live status badge for it. Zero third-party actions:
-# only actions/checkout. SkillShield (run via uvx) scans skills/symtree and
-# fails the job on medium+ findings.
+# Skill security checks of the published skill, as a standalone workflow so
+# the README can show a live status badge. Zero third-party actions: only
+# actions/checkout. Vale lints skills/ prose; SkillShield (run via uvx) scans
+# skills/symtree and fails the job on medium+ findings.
 name: SkillShield
 
 on:
@@ -27,6 +27,36 @@ jobs:
             curl -LsSf https://astral.sh/uv/install.sh | sh
             echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           fi
+
+      - name: Ensure vale is available
+        run: |
+          if ! command -v vale >/dev/null 2>&1; then
+            if command -v brew >/dev/null 2>&1; then
+              brew install vale
+            else
+              ver=3.32.0
+              case "$(uname -s)" in
+                Linux)  os=Linux ;;
+                Darwin) os=macOS ;;
+                *) echo "ERROR: no Vale release path for $(uname -s)" >&2; exit 1 ;;
+              esac
+              case "$(uname -m)" in
+                arm64|aarch64) arch=arm64 ;;
+                *) arch=64-bit ;;
+              esac
+              mkdir -p "$HOME/.local/bin" /tmp/vale-extract
+              curl -LsSf -o /tmp/vale.tar.gz \
+                "https://github.com/errata-ai/vale/releases/download/v${ver}/vale_${ver}_${os}_${arch}.tar.gz"
+              tar -xzf /tmp/vale.tar.gz -C /tmp/vale-extract
+              find /tmp/vale-extract -name vale -type f -exec mv {} "$HOME/.local/bin/vale" \;
+              echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+            fi
+          fi
+
+      - name: Lint skill prose with Vale (fails on errors)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          vale skills/
 
       - name: Scan skills/symtree (fails on medium+ findings)
         run: |
