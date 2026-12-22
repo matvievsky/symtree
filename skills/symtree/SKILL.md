@@ -8,7 +8,6 @@ platforms: [linux, macos]
 metadata:
   hermes:
     tags: [Go, AST, codebase, symbols, call-graph, delegation]
-    related_skills: [symtree-harness]
 ---
 
 # Symtree Skill
@@ -37,11 +36,6 @@ slice is already readable in the current, uncompacted context window — use wha
 is already in front of you. The trigger is a code-reality question you cannot
 answer from what is already in context.
 
-**Companion skill:** `symtree-harness` — the orchestration harness for
-multi-step tasks (planning, slicing, delegating to subagents, review gates).
-This skill is the single source of truth for the symtree interface; the
-harness references it instead of restating flags.
-
 ## When to Use
 
 - Any question about implementation reality — "does X actually work / is it a
@@ -59,8 +53,8 @@ harness references it instead of restating flags.
 - After context compaction: recover "what is written vs missing" from a cached
   tree instead of re-reading the repo.
 - Don't use for: LOC/language statistics (use a codebase-inspection tool),
-  non-Go code (go/ast only in v1), or dynamic behavior (reflection, plugins,
-  generated code paths).
+  non-Go code (no AST extractor yet — see Languages), or dynamic behavior
+  (reflection, plugins, generated code paths).
 
 ## Prerequisites
 
@@ -102,6 +96,9 @@ symtree [flags] <repo-dir> > out/<project>.md
 
 Flags:
 
+- `-lang <name>` — language of the analyzed code; default `go`. The single
+  language gate for both paths: extraction modes check the extractor registry,
+  LSP modes check the language-server registry (see Languages).
 - `-pkg <substr,substr>` — keep only packages whose relative dir path contains
   one of the substrings; keeps output brief-sized.
 - `-calls` — resolve statically derivable outgoing call edges per
@@ -132,6 +129,26 @@ of `-mermaid`, `-callers`, `-pkgs`, `-json`. LSP modes (`-impl`, `-refs`,
 `-warmup`) are mutually exclusive with each other and with all AST modes;
 `-json` is an output modifier for them and `-pkg`/`-with-tests` are shared
 resolution filters.
+
+## Languages
+
+`-lang <name>` selects the language of the analyzed code; default `go`. It
+is the single language gate for both analysis paths: extraction modes check
+the extractor registry, LSP navigation modes check the language-server
+registry. An unknown language exits 1 and lists the available names.
+
+- **Go is the supported language** — AST extraction, LSP navigation, and the
+  fallback below. Non-Go input is out of scope.
+- **Fallback:** when `gopls` is missing from PATH, `-impl`/`-refs`/`-warmup`
+  degrade to a best-effort go/ast scan and print a `⚠ fallback` note on
+  stderr (exit 0). For any other language a missing server prints an install
+  hint and exits 1.
+- **Extensibility:** the design is language-agnostic by construction — two
+  unified interfaces keep adding a language small: implement
+  `extractor.Extractor` and `Register` it for AST extraction, or add an
+  `lspclient.ServerSpec` entry for navigation. The LSP registry already
+  carries server specs for java/js/kotlin/python/ts, but they have no AST
+  extractor and are not part of the supported surface yet.
 
 ## Task → Command
 

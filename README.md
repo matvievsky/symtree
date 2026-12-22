@@ -346,35 +346,31 @@ to a real version.
 
 ## Agent skills
 
-The repo ships two installable agent skills:
+The repo ships one installable agent skill:
 
 - `skills/symtree/` — the tool reference: when to use symtree, all flags
-  including `-calls`, output format, call-graph limits, and verification
-  steps. Single source of truth for the symtree interface.
-- `skills/symtree-harness/` — the orchestration harness: coordinator /
-  subagent isolation, symtree-based budgeting and task slicing, Context
-  Pack template for `delegate_task`, and the two-stage review gate. It
-  references the symtree skill instead of restating flags.
+  including `-calls` and `-lang`, output format, call-graph limits, language
+  support, and verification steps. Single source of truth for the symtree
+  interface.
 
-Install both (from a clone of this repo) into your agent's skills directory:
+Install it (from a clone of this repo) into your agent's skills directory:
 
 ```sh
 # Hermes Agent
-cp -R skills/symtree skills/symtree-harness ~/.hermes/skills/
+cp -R skills/symtree ~/.hermes/skills/
 
 # Claude Code
-cp -R skills/symtree skills/symtree-harness ~/.claude/skills/
+cp -R skills/symtree ~/.claude/skills/
 
 # OpenAI Codex
-cp -R skills/symtree skills/symtree-harness ~/.codex/skills/
+cp -R skills/symtree ~/.codex/skills/
 ```
 
-Or symlink them to stay in sync with the repo:
+Or symlink it to stay in sync with the repo:
 
 ```sh
-ln -s "$PWD/skills/symtree"          ~/.hermes/skills/symtree
-ln -s "$PWD/skills/symtree-harness"  ~/.hermes/skills/symtree-harness
-# same two lines for ~/.claude/skills/ and ~/.codex/skills/
+ln -s "$PWD/skills/symtree" ~/.hermes/skills/symtree
+# same line for ~/.claude/skills/ and ~/.codex/skills/
 ```
 
 ## Benchmarks
