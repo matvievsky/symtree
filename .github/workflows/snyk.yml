@@ -1,0 +1,71 @@
+# Snyk security scanning — two independent gates:
+# 1. agent-scan: the same Snyk engine (Agent Scan, a.k.a. mcp-scan) that
+#    skills.sh uses to audit published skills. Scans skills/symtree so
+#    instruction-level findings (prompt injection, unverifiable dependencies,
+#    system-modification steps) are caught before publishing, not after.
+# 2. snyk: Snyk Open Source (SCA over go.mod) + Snyk Code (SAST over Go
+#    sources).
+# Both jobs need the SNYK_TOKEN repo secret (free Snyk account; token from
+# https://app.snyk.io/account). Without it they print a warning annotation and
+# pass, so the workflow stays inert until the secret is configured.
+name: Snyk
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agent-scan:
+    name: Agent Scan (skill audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Scan skills/symtree
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }} secrets.SNYK_TOKEN }}
+        run: |
+          if [ -z "$SNYK_TOKEN" ]; then
+            echo "::warning::SNYK_TOKEN secret is not set — Agent Scan skipped. Add it: gh secret set SNYK_TOKEN (token from https://app.snyk.io/account)"
+            exit 0
+          fi
+          # --dangerously-run-mcp-servers is required by --ci in non-interactive
+          # runs. It is inert here: the scan target is the explicit
+          # skills/symtree path, and the repo contains no MCP configs or
+          # stdio servers, so there is nothing to execute.
+          uvx snyk-agent-scan@latest --ci --dangerously-run-mcp-servers skills/symtree
+
+  snyk:
+    name: Snyk SCA + SAST
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Install Snyk CLI
+        run: npm install -g snyk
+
+      - name: Snyk Open Source (SCA) and Code (SAST)
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }} secrets.SNYK_TOKEN }}
+        run: |
+          if [ -z "$SNYK_TOKEN" ]; then
+            echo "::warning::SNYK_TOKEN secret is not set — Snyk scan skipped. Add it: gh secret set SNYK_TOKEN (token from https://app.snyk.io/account)"
+            exit 0
+          fi
+          snyk test --severity-threshold=high
+          snyk code test --severity-threshold=high
