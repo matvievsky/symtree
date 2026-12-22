@@ -184,7 +184,7 @@ deduplicated per symbol):
 - func (r *Runner) Run(items []string) int @ alpha.go:34 · exported
   - calls: Runner.Label, helperFormat
 - func (j *Job) Run() string @ beta.go:21 · exported
-  - calls: Job.trim, alpha.Normalize
+  - calls: alpha.Normalize, Job.trim
 ```
 
 Same-package package-level funcs render bare (`helperFormat`), same-package
