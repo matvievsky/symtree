@@ -5,6 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/matvievsky/symtree)](https://github.com/matvievsky/symtree/releases)
 ![Go Version](https://img.shields.io/github/go-mod/go-version/matvievsky/symtree)
 [![Dependencies](https://img.shields.io/badge/deps-0-brightgreen)](https://github.com/matvievsky/symtree/blob/main/go.mod)
+[![Known Vulnerabilities](https://snyk.io/test/github/matvievsky/symtree/badge.svg?targetFile=go.mod)](https://snyk.io/test/github/matvievsky/symtree)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A read-only `go/ast` symbol/interface tree extractor for Go codebases.
