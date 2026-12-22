@@ -1,6 +1,7 @@
 # symtree
 
 [![CI](https://github.com/matvievsky/symtree/actions/workflows/ci.yml/badge.svg)](https://github.com/matvievsky/symtree/actions/workflows/ci.yml)
+[![SkillShield](https://github.com/matvievsky/symtree/actions/workflows/skill-scan.yml/badge.svg)](https://github.com/matvievsky/symtree/actions/workflows/skill-scan.yml)
 ![Coverage](.github/badges/coverage.svg)
 [![Release](https://img.shields.io/github/v/release/matvievsky/symtree)](https://github.com/matvievsky/symtree/releases)
 ![Go Version](https://img.shields.io/github/go-mod/go-version/matvievsky/symtree)
