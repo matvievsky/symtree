@@ -14,8 +14,9 @@ import (
 // Markdown writes the tree in the tool's markdown format. The format is part
 // of the tool's output contract (shared with the original single-file tool):
 // an H1 header with the absolute root path, a generated timestamp line that
-// also carries a rough token-budget estimate, one section per package split
-// into "types" and "funcs/methods", and a total footer.
+// also carries a rough token-budget estimate, one compact section per package
+// (type symbols first, funcs/methods after one blank line), and a total
+// footer.
 //
 // The body is rendered into a buffer first so the header can report an
 // approximate token count (body bytes / 4); the estimate covers the tree
@@ -34,21 +35,21 @@ func (t *Tree) Markdown(w io.Writer) {
 				funcs = append(funcs, s)
 			}
 		}
-		fmt.Fprintf(&body, "## %s  (%d symbols)\n\n", p.Path, len(syms))
+		fmt.Fprintf(&body, "## %s (%d)\n", p.Path, len(syms))
 		if len(types) > 0 {
-			fmt.Fprintf(&body, "### types (%d)\n\n", len(types))
 			for _, s := range types {
-				printSym(&body, s)
+				printSym(&body, s, p.Path)
 			}
-			fmt.Fprintln(&body)
+			if len(funcs) > 0 {
+				fmt.Fprintln(&body)
+			}
 		}
 		if len(funcs) > 0 {
-			fmt.Fprintf(&body, "### funcs/methods (%d)\n\n", len(funcs))
 			for _, s := range funcs {
-				printSym(&body, s)
+				printSym(&body, s, p.Path)
 			}
-			fmt.Fprintln(&body)
 		}
+		fmt.Fprintln(&body)
 	}
 	fmt.Fprintf(&body, "---\n_total: %d symbols across %d packages_\n", total, len(t.Packages))
 	fmt.Fprintf(w, "# symtree — %s\n\n", t.Root)
@@ -89,12 +90,21 @@ func formatTokens(n int) string {
 	return strconv.Itoa(n)
 }
 
-func printSym(w io.Writer, s Symbol) {
-	exp := "unexported"
-	if s.Exported {
-		exp = "exported"
+// printSym renders one symbol as "- signature @ file:line" with the file
+// path shortened to the package directory, the "· exported" marker for
+// public API, then 2-space indented call edges and type members. pkgPath is
+// the package being rendered: file paths and same-package call edges
+// ("PKGPATH.Name") are shortened against it; cross-package edges keep
+// their full path.
+func printSym(w io.Writer, s Symbol, pkgPath string) {
+	file := s.File
+	if prefix := pkgPath + "/"; strings.HasPrefix(file, prefix) {
+		file = file[len(prefix):]
 	}
-	line := fmt.Sprintf("- `%s` — %s:%d · %s", s.Signature, s.File, s.Line, exp)
+	line := fmt.Sprintf("- %s @ %s:%d", s.Signature, file, s.Line)
+	if s.Exported {
+		line += " · exported"
+	}
 	if len(s.Tags) > 0 {
 		line += " · tags:" + strings.Join(s.Tags, ",")
 	}
@@ -103,10 +113,15 @@ func printSym(w io.Writer, s Symbol) {
 	}
 	fmt.Fprintln(w, line)
 	if len(s.Calls) > 0 {
-		fmt.Fprintln(w, "    - calls: "+strings.Join(s.Calls, ", "))
+		edgePrefix := pkgPath + "."
+		calls := make([]string, 0, len(s.Calls))
+		for _, c := range s.Calls {
+			calls = append(calls, strings.TrimPrefix(c, edgePrefix))
+		}
+		fmt.Fprintln(w, "  - calls: "+strings.Join(calls, ", "))
 	}
 	for _, m := range s.Members {
-		fmt.Fprintln(w, "    - "+m)
+		fmt.Fprintln(w, "  - "+m)
 	}
 }
 

@@ -308,7 +308,7 @@ func User() {
 	}
 	var buf bytes.Buffer
 	tree.Markdown(&buf)
-	if !strings.Contains(buf.String(), "    - calls: m.Helper\n") {
+	if !strings.Contains(buf.String(), "  - calls: Helper\n") {
 		t.Errorf("markdown missing the calls line:\n%s", buf.String())
 	}
 }

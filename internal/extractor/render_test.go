@@ -25,18 +25,13 @@ func TestMarkdownGolden(t *testing.T) {
 	tree.Markdown(&buf)
 	want := "# symtree — " + dir + `
 
-_` + "generated 2026-01-02T03:04:05Z · ~51 tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_" + `
+_` + "generated 2026-01-02T03:04:05Z · ~35 tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_" + `
 
-## m  (2 symbols)
+## m (2)
+- interface Reader @ m.go:4 · exported
+  - Read() error
 
-### types (1)
-
-- ` + "`interface Reader`" + ` — m/m.go:4 · exported
-    - Read() error
-
-### funcs/methods (1)
-
-- ` + "`func Go()`" + ` — m/m.go:8 · exported
+- func Go() @ m.go:8 · exported
 
 ---
 _total: 2 symbols across 1 packages_
