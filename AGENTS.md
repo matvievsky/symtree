@@ -64,7 +64,7 @@ make bench-fast  # quick benchmark subset (also the pre-commit hook)
   before rendering; never iterate a map in render order. Mermaid mode is tested
   for byte-identity across runs.
 - **Stable output contract.** The markdown / JSON formats are consumed by the
-  Hermes skill and the eval harness. `TestMarkdownGolden` pins the markdown;
+  Hermes skill and the eval tool. `TestMarkdownGolden` pins the markdown;
   update it deliberately and keep new formats additive.
 - **Read-only.** symtree inspects via `go/ast`; it must never build, run, write,
   or modify the analyzed code. LSP modes spawn `gopls`, which only indexes and
