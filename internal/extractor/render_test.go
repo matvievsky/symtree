@@ -105,3 +105,32 @@ func TestJSONOmitsEmptyStubAndTags(t *testing.T) {
 		t.Error("empty tags should be omitted")
 	}
 }
+
+func TestJSONIgnoredFiles(t *testing.T) {
+	dir := t.TempDir()
+	newTree := func(ignoredFiles int) *Tree {
+		return &Tree{
+			Root: dir,
+			Packages: []Package{{
+				Path:    "m",
+				Symbols: []Symbol{{Pkg: "m", Kind: "func", Name: "F", Exported: true, Signature: "func F()", File: "m.go", Line: 3}},
+			}},
+			IgnoredFiles: ignoredFiles,
+		}
+	}
+	var buf bytes.Buffer
+	if err := newTree(3).JSON(&buf); err != nil {
+		t.Fatal(err)
+	}
+	got := buf.String()
+	if !strings.Contains(got, `"ignored_files": 3`) {
+		t.Errorf("ignored_files should be emitted when > 0:\n%s", got)
+	}
+	buf.Reset()
+	if err := newTree(0).JSON(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), `"ignored_files"`) {
+		t.Error("ignored_files should be omitted when 0")
+	}
+}

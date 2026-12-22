@@ -227,16 +227,22 @@ func (t *Tree) Pkgs(w io.Writer) {
 // {"root", "generated", "packages":[{"path","symbols"}]}. The encoding uses
 // the same map-based structure as the original tool so output stays
 // byte-compatible (keys sorted alphabetically by encoding/json).
+// ignored_files is emitted only when at least one file was skipped by
+// ignore rules; it is omitted entirely otherwise.
 func (t *Tree) JSON(w io.Writer) error {
 	pkgs := make([]map[string]any, 0, len(t.Packages))
 	for _, p := range t.Packages {
 		pkgs = append(pkgs, map[string]any{"path": p.Path, "symbols": p.Symbols})
 	}
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	return enc.Encode(map[string]any{
+	env := map[string]any{
 		"root":      t.Root,
 		"generated": t.Generated.Format(time.RFC3339),
 		"packages":  pkgs,
-	})
+	}
+	if t.IgnoredFiles > 0 {
+		env["ignored_files"] = t.IgnoredFiles
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(env)
 }

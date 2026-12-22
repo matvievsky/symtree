@@ -33,6 +33,13 @@ type Options struct {
 	// WithCalls resolves statically derivable outgoing call edges for
 	// func/method symbols. Off by default.
 	WithCalls bool
+	// IgnorePatterns holds the ignore patterns from the -ignore CLI flag
+	// (comma-split), merged with the .symtreeignore file at scan time.
+	// Empty means no CLI patterns.
+	IgnorePatterns []string
+	// NoIgnore disables all ignore rules (the .symtreeignore file and the
+	// -ignore patterns). Off by default.
+	NoIgnore bool
 }
 
 // Tree is the extraction result for one codebase.
@@ -45,6 +52,12 @@ type Tree struct {
 	Packages []Package
 	// Warnings collects per-file read and parse failures.
 	Warnings []Warning
+	// IgnoredFiles is the number of files skipped by ignore rules during
+	// the scan.
+	IgnoredFiles int
+	// IgnoredDirs is the number of directories skipped by ignore rules
+	// during the scan.
+	IgnoredDirs int
 }
 
 // Package is one scanned package directory.
