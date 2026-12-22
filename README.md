@@ -353,11 +353,12 @@ The repo ships one installable agent skill:
   support, and verification steps. Single source of truth for the symtree
   interface.
 
-Install it (from a clone of this repo) into your agent's skills directory:
+Install it into your agent's skills directory:
 
 ```sh
-# Hermes Agent
-cp -R skills/symtree ~/.hermes/skills/
+# Hermes Agent — from the hub (the repo is indexed on skills.sh;
+# `hermes skills update` picks up new releases)
+hermes skills install matvievsky/symtree/symtree
 
 # Claude Code
 cp -R skills/symtree ~/.claude/skills/
