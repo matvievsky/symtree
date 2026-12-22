@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review configuration — see https://docs.coderabbit.ai/configuration/quickstart
+language: en-US
+tone_instructions: "Be concise and technical. State the issue and the suggested fix; no filler, no praise, no restating the diff."
+reviews:
+  profile: "assertive"
+  path_filters:
+    - "!bench/testdata/fixture/**"
+  path_instructions:
+    - path: "go.mod"
+      instructions: |
+        Zero external module dependencies is a hard invariant: this module
+        is standard-library only (CGO_ENABLED=0). Reject any change that
+        adds a require directive (direct or indirect), a replace, or
+        anything that pulls third-party packages into the build. gopls and
+        the other language servers are external binaries on PATH, never
+        module dependencies. If a task seems to need a third-party
+        package, reject it and propose a stdlib-only alternative.
+    - path: "internal/extractor/**"
+      instructions: |
+        Language extraction contract. Any new or modified extractor must:
+        implement the Extractor interface (Name, Extensions, Extract,
+        ExtractDef) and be wired through the registry (Register); use only
+        the Go standard library — reject cgo, tree-sitter, or any
+        third-party parser; keep STUB detection (panic, empty body,
+        unsupported file, not-implemented, todo markers); support -def
+        with the same name forms as the Go extractor (pkg.Type,
+        Type.Method, (*Type).Method); ship table-driven unit tests; and
+        keep output deterministic — sorted, byte-identical across runs.
+    - path: "internal/lspclient/**"
+      instructions: |
+        Language-server navigation. Changes must preserve: per-request
+        timeouts; guaranteed subprocess cleanup on every error path (no
+        leaked gopls/jdtls/kotlin-language-server/pyright processes);
+        correct Content-Length (LSP base protocol) framing; and the AST
+        fallback — a missing Go server degrades -impl/-refs/-warmup to a
+        best-effort go/ast scan with a "⚠ fallback" note on stderr
+        (exit 0), while any other language prints an install hint and
+        exits 1. New languages are added as ServerSpec registry entries,
+        not as special cases.
