@@ -1,47 +1,39 @@
 // Command symtree prints a read-only symbol/interface tree of a codebase.
 //
-// Go is the supported language: AST extraction and symbol resolution run over
-// Go sources, and the LSP navigation modes use gopls.
-//
 // Usage:
 //
 //	symtree [flags] <dir>
 //
-// Flags:
+// Flags form three groups. Views & Navigation select what is emitted:
+// -deps prints a package/module summary (or, with a comma-separated list,
+// filters the tree to matching modules), -def extracts the verbatim source
+// of named declarations, -impl and -refs navigate through the language
+// server, and -callers prints a reverse call index. Modifiers & Filters
+// refine the result: -calls adds outgoing call edges, -out selects the
+// output format, -lang selects the language, -ignore filters paths, and
+// -tests includes test files. System flags manage the language-server
+// workspace (-warmup), the server launch (-lsp-direct), and the build
+// identity (-version).
 //
-//	-json         emit machine-readable JSON instead of markdown
-//	-lang         language of the analyzed code (default "go")
-//	-with-tests   include _test.go files (excluded by default)
-//	-pkg          comma-separated package-path substrings to include
-//	            (e.g. -pkg internal/client,internal/apply)
-//	-ignore       comma-separated ignore patterns, merged with any
-//	            .symtreeignore file rules
-//	-no-ignore    disable .symtreeignore and -ignore for a full scan
-//	-calls        include resolved outgoing call edges per function
-//	-mermaid      emit the resolved call graph as a mermaid flowchart (implies -calls)
-//	-callers      emit a reverse call index, callee -> callers (implies -calls)
-//	-pkgs         emit a package summary (symbol/type/stub counts), no signatures
-//	-def          extract the source of named declarations (comma-separated;
-//	            e.g. -def Extract,callRecorder.edge,internal/symtree.Extract)
-//	-impl         list implementations of a named symbol via gopls LSP
-//	-refs         list references to a named symbol via gopls LSP
-//	-warmup       warm up the gopls workspace index and exit
-//	-lsp-direct   run "gopls serve" directly instead of via the shared daemon
-//	-version      print the version and exit
+// The navigation modes (-impl, -refs, -warmup) are mutually exclusive with
+// each other and with the AST views: -def, -callers, and the package
+// summary cannot be combined with an LSP mode, and -lsp-direct still
+// requires exactly one navigation mode. A conflict is an error, never a
+// silent priority rule.
 //
-// Output modes are exclusive; when more than one is set -def wins, otherwise
-// the first of -mermaid, -callers, -pkgs, -json wins, otherwise markdown is
-// emitted. -version prints "symtree <version>" and exits without running any
-// other mode.
+// The supported -out formats depend on the view: the navigation and
+// definition views accept md and json; the callers view and the package
+// summary accept md only; the tree view accepts md, json, yaml, and
+// mermaid. An unsupported combination exits 1.
 //
-// The LSP modes (-impl, -refs, -warmup) are mutually exclusive with each
-// other and with every AST mode above; -json is an output modifier for them
-// and -pkg/-with-tests are resolution filters they share with the AST modes.
-// They need a language server on PATH. When the Go server (gopls) is
-// missing, -impl/-refs/-warmup fall back to a best-effort go/ast scan and
-// print a "⚠ fallback" note on stderr; every other language reports an
-// install hint and exits 1. Every other mode is pure go/ast and never
-// spawns a process.
+// Language selection is automatic by default: -lang auto detects the
+// language from the target directory, and an explicit -lang value skips
+// detection. Go is the supported language: AST extraction and symbol
+// resolution run over Go sources, and the navigation modes use gopls.
+// When the Go server (gopls) is missing, -impl/-refs/-warmup fall back to
+// a best-effort go/ast scan and print a "⚠ fallback" note on stderr; every
+// other language reports an install hint and exits 1. Every other mode is
+// pure go/ast and never spawns a process.
 //
 // Output is organized by package: types (struct/interface with members) and
 // funcs/methods (full signatures), each with file:line, exported flag, build
@@ -65,6 +57,71 @@ import (
 	"github.com/matvievsky/symtree/internal/version"
 )
 
+// usageText is the hand-written grouped help block printed by -h and by
+// flag parse errors. The stdlib PrintDefaults is deliberately not used:
+// this block is the only help surface.
+const usageText = `Usage of symtree [flags] <dir>:
+
+Views & Navigation:
+  -deps [list]
+        without args (or "all"): emit package/module summary & dependency counts;
+        with comma-separated paths (e.g. -deps internal/store,api): filter tree to matching modules
+  -def string
+        extract verbatim source of named declarations (comma-separated)
+  -impl string
+        list implementations of a symbol (LSP with AST fallback)
+  -refs string
+        list all references to a symbol (LSP with AST fallback)
+  -callers
+        emit reverse call index: callee -> callers
+
+Modifiers & Filters:
+  -calls
+        include outgoing call edges per symbol
+  -out string
+        output format: md, json, yaml, mermaid (default "md")
+  -lang string
+        target language(s): auto, go (default "auto")
+  -ignore string
+        comma-separated ignore patterns merged with .symtreeignore ("none" disables all)
+  -tests
+        include test files (*_test.go, etc.)
+
+System:
+  -warmup
+        pre-warm the LSP workspace index for target language and exit
+  -lsp-direct
+        run LSP server directly without shared background daemon
+  -version
+        print version and exit
+`
+
+// prescanDeps rewrites bare -deps tokens into the explicit -deps=all form
+// before flag.Parse. The stdlib flag package cannot express optional flag
+// values: a -deps followed by nothing, by another flag, or by the root
+// directory "." selects the package summary, so it is expanded here. Every
+// other token passes through unchanged, including -deps=x forms.
+func prescanDeps(args []string) []string {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		tok := args[i]
+		if tok != "-deps" && tok != "--deps" {
+			out = append(out, tok)
+			continue
+		}
+		if i+1 < len(args) {
+			next := args[i+1]
+			if !strings.HasPrefix(next, "-") && next != "." {
+				out = append(out, tok, next)
+				i++
+				continue
+			}
+		}
+		out = append(out, tok+"=all")
+	}
+	return out
+}
+
 func main() {
 	// Register the Go extractor before any language validation so the
 	// registry knows about it. A duplicate-registration error is
@@ -75,33 +132,81 @@ func main() {
 		os.Exit(1)
 	}
 
-	// CLI help states the supported language up front: the tool is
-	// language-agnostic by design, Go is the only implemented language.
+	// The hand-written grouped help replaces the stdlib usage printer,
+	// and parsing switches to ContinueOnError so parse errors stay under
+	// our control: an undefined flag exits 1 here, while the
+	// ExitOnError default exits 2.
+	flag.CommandLine.Init(os.Args[0], flag.ContinueOnError)
 	flag.Usage = func() {
-		out := flag.CommandLine.Output()
-		fmt.Fprintf(out, "symtree prints a read-only symbol/interface tree of a codebase.\n")
-		fmt.Fprintf(out, "Go is the supported language.\n\n")
-		fmt.Fprintf(out, "Usage:\n\n  symtree [flags] <dir>\n\nFlags:\n\n")
-		flag.CommandLine.PrintDefaults()
+		fmt.Fprint(flag.CommandLine.Output(), usageText)
 	}
 
-	asJSON := flag.Bool("json", false, "emit JSON")
-	lang := flag.String("lang", "go", "language of the analyzed code")
-	withTests := flag.Bool("with-tests", false, "include _test.go")
-	pkgFilter := flag.String("pkg", "", "comma-separated package-path substrings to include")
+	depsFlag := flag.String("deps", "", "package summary with \"all\", or a comma-separated module filter")
+	defFlag := flag.String("def", "", "extract the source of named declarations (comma-separated list)")
+	implSymbol := flag.String("impl", "", "list implementations of a named symbol (LSP with AST fallback)")
+	refsSymbol := flag.String("refs", "", "list references to a named symbol (LSP with AST fallback)")
+	callersFlag := flag.Bool("callers", false, "emit a reverse call index, callee -> callers")
+	callsFlag := flag.Bool("calls", false, "include resolved outgoing call edges per function")
+	outFlag := flag.String("out", "md", "output format: md, json, yaml, mermaid")
+	lang := flag.String("lang", "auto", "target language: auto, go")
 	ignoreFlag := flag.String("ignore", "", "comma-separated ignore patterns, merged with .symtreeignore rules")
-	noIgnore := flag.Bool("no-ignore", false, "disable .symtreeignore and -ignore (full scan)")
-	withCalls := flag.Bool("calls", false, "include resolved outgoing call edges per function")
-	asMermaid := flag.Bool("mermaid", false, "emit the call graph as a mermaid flowchart (implies -calls)")
-	asCallers := flag.Bool("callers", false, "emit a reverse call index, callee -> callers (implies -calls)")
-	pkgSummary := flag.Bool("pkgs", false, "emit a package summary (symbol/type/stub counts), no signatures")
-	defNames := flag.String("def", "", "extract the source of named declarations (comma-separated list)")
-	implSymbol := flag.String("impl", "", "list implementations of a named symbol (gopls LSP)")
-	refsSymbol := flag.String("refs", "", "list references to a named symbol (gopls LSP)")
-	warmupFlag := flag.Bool("warmup", false, "warm up the gopls workspace index and exit")
-	lspDirect := flag.Bool("lsp-direct", false, "run gopls serve directly instead of via the shared daemon")
+	testsFlag := flag.Bool("tests", false, "include test files")
+	warmupFlag := flag.Bool("warmup", false, "warm up the workspace index and exit")
+	lspDirect := flag.Bool("lsp-direct", false, "run the language server directly instead of via the shared daemon")
 	showVersion := flag.Bool("version", false, "print the version and exit")
-	flag.Parse()
+
+	// The stdlib flag package cannot express optional flag values:
+	// rewrite bare -deps tokens before parsing (see prescanDeps).
+	os.Args = append([]string{os.Args[0]}, prescanDeps(os.Args[1:])...)
+	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
+		// The flag package already printed the parse error and the
+		// usage block to stderr; exit 1 without repeating them.
+		os.Exit(1)
+	}
+
+	// -version answers before any language work, validation, or mode
+	// checks.
+	if *showVersion {
+		fmt.Printf("symtree %s\n", version.Resolve())
+		return
+	}
+
+	root := flag.Arg(0)
+	if root == "" {
+		root = "."
+	}
+
+	// Language selection: -lang auto detects the language from the
+	// target directory; an explicit value skips detection. A detection
+	// failure is fatal before any registry validation.
+	if *lang == "auto" {
+		detected, derr := detectLang(root)
+		if derr != nil {
+			fmt.Fprintf(os.Stderr, "symtree: %v\n", derr)
+			os.Exit(1)
+		}
+		*lang = detected
+	}
+
+	// -deps view state: only the exact value "all" selects the package
+	// summary; any other value filters the tree to matching modules. A
+	// missing -deps means the default tree view: no summary, no filter.
+	summaryView := *depsFlag == "all"
+	pkgFilter := strings.TrimSpace(*depsFlag)
+	if *depsFlag == "" || summaryView {
+		pkgFilter = ""
+	}
+
+	// Ignore wiring: the exact trimmed value "none" disables all ignore
+	// rules; any other value merges its patterns with .symtreeignore.
+	noIgnore := strings.TrimSpace(*ignoreFlag) == "none"
+	var ignorePatterns []string
+	if !noIgnore {
+		ignorePatterns = symtree.SplitIgnoreList(*ignoreFlag)
+	}
 
 	// LSP navigation modes are exclusive of each other and of the AST
 	// modes; detect them first because -lang validation depends on the
@@ -118,10 +223,10 @@ func main() {
 		lspModes = append(lspModes, "-warmup")
 	}
 
-	// Validate -lang before any work. The default extraction path
-	// (symtree.Extract/symtree.Defs) is unchanged, so output stays
-	// byte-identical for the default language; the registry only gates
-	// which languages are accepted.
+	// Validate the resolved language before any work. The default
+	// extraction path (symtree.Extract/symtree.Defs) is unchanged, so
+	// output stays byte-identical for the default language; the registry
+	// only gates which languages are accepted.
 	if len(lspModes) > 0 || *lspDirect {
 		if _, ok := lspclient.Spec(*lang); !ok {
 			fmt.Fprintf(os.Stderr, "symtree: unknown language %q; available: %s\n", *lang, strings.Join(lspclient.SpecNames(), ", "))
@@ -132,16 +237,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	if *showVersion {
-		fmt.Printf("symtree %s\n", version.Resolve())
-		return
-	}
-
-	root := flag.Arg(0)
-	if root == "" {
-		root = "."
-	}
-
 	// LSP navigation modes are exclusive of each other and of the AST
 	// modes; a conflict is an error, never a silent priority rule.
 	if len(lspModes) > 0 || *lspDirect {
@@ -150,20 +245,14 @@ func main() {
 			os.Exit(1)
 		}
 		var astModes []string
-		if strings.TrimSpace(*defNames) != "" {
+		if strings.TrimSpace(*defFlag) != "" {
 			astModes = append(astModes, "-def")
 		}
-		if *withCalls {
-			astModes = append(astModes, "-calls")
-		}
-		if *asMermaid {
-			astModes = append(astModes, "-mermaid")
-		}
-		if *asCallers {
+		if *callersFlag {
 			astModes = append(astModes, "-callers")
 		}
-		if *pkgSummary {
-			astModes = append(astModes, "-pkgs")
+		if summaryView {
+			astModes = append(astModes, "-deps")
 		}
 		if len(astModes) > 0 {
 			fmt.Fprintf(os.Stderr, "symtree: LSP mode %s cannot be combined with AST mode(s) %s\n", lspModes[0], strings.Join(astModes, ", "))
@@ -173,29 +262,65 @@ func main() {
 			fmt.Fprintln(os.Stderr, "symtree: -lsp-direct requires -impl, -refs, or -warmup")
 			os.Exit(1)
 		}
+	}
+
+	// The supported -out formats depend on the selected view; the md
+	// default always passes.
+	viewName := "tree"
+	var viewFormats []string
+	switch {
+	case len(lspModes) > 0 || *lspDirect:
+		viewName = "navigation"
+		viewFormats = []string{"md", "json"}
+	case strings.TrimSpace(*defFlag) != "":
+		viewName = "definition"
+		viewFormats = []string{"md", "json"}
+	case *callersFlag:
+		viewName = "callers"
+		viewFormats = []string{"md"}
+	case summaryView:
+		viewName = "package-summary"
+		viewFormats = []string{"md"}
+	default:
+		viewFormats = []string{"md", "json", "yaml", "mermaid"}
+	}
+	outOK := false
+	for _, format := range viewFormats {
+		if *outFlag == format {
+			outOK = true
+			break
+		}
+	}
+	if !outOK {
+		fmt.Fprintf(os.Stderr, "symtree: -out %q not supported with the %s view\n", *outFlag, viewName)
+		os.Exit(1)
+	}
+
+	// LSP navigation modes run through the language-server path.
+	if len(lspModes) > 0 || *lspDirect {
 		symbol := *implSymbol
 		if symbol == "" {
 			symbol = *refsSymbol
 		}
-		runLSPMode(root, lspModes[0], strings.TrimSpace(symbol), *lang, *lspDirect, *asJSON, symtree.Options{
-			IncludeTests: *withTests,
-			PkgFilter:    *pkgFilter,
+		runLSPMode(root, lspModes[0], strings.TrimSpace(symbol), *lang, *lspDirect, *outFlag == "json", symtree.Options{
+			IncludeTests: *testsFlag,
+			PkgFilter:    pkgFilter,
 		})
 		return
 	}
 
-	if strings.TrimSpace(*defNames) != "" {
+	if strings.TrimSpace(*defFlag) != "" {
 		var names []string
-		for _, n := range strings.Split(*defNames, ",") {
+		for _, n := range strings.Split(*defFlag, ",") {
 			if n = strings.TrimSpace(n); n != "" {
 				names = append(names, n)
 			}
 		}
 		defs, derr := symtree.Defs(root, symtree.Options{
-			IncludeTests:   *withTests,
-			PkgFilter:      *pkgFilter,
-			IgnorePatterns: symtree.SplitIgnoreList(*ignoreFlag),
-			NoIgnore:       *noIgnore,
+			IncludeTests:   *testsFlag,
+			PkgFilter:      pkgFilter,
+			IgnorePatterns: ignorePatterns,
+			NoIgnore:       noIgnore,
 		}, names)
 		if derr != nil {
 			fmt.Fprintf(os.Stderr, "symtree: def: %v\n", derr)
@@ -204,7 +329,7 @@ func main() {
 		for _, w := range defs.Warnings {
 			fmt.Fprintf(os.Stderr, "symtree: parse %s: %v\n", w.File, w.Err)
 		}
-		if *asJSON {
+		if *outFlag == "json" {
 			if err := defs.JSON(os.Stdout); err != nil {
 				fmt.Fprintf(os.Stderr, "symtree: json: %v\n", err)
 				os.Exit(1)
@@ -222,11 +347,11 @@ func main() {
 	}
 
 	tree, err := symtree.Extract(root, symtree.Options{
-		IncludeTests:   *withTests,
-		PkgFilter:      *pkgFilter,
-		WithCalls:      *withCalls || *asMermaid || *asCallers,
-		IgnorePatterns: symtree.SplitIgnoreList(*ignoreFlag),
-		NoIgnore:       *noIgnore,
+		IncludeTests:   *testsFlag,
+		PkgFilter:      pkgFilter,
+		WithCalls:      *callsFlag || *outFlag == "mermaid" || *callersFlag,
+		IgnorePatterns: ignorePatterns,
+		NoIgnore:       noIgnore,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "symtree: abs: %v\n", err)
@@ -236,20 +361,30 @@ func main() {
 		fmt.Fprintf(os.Stderr, "symtree: parse %s: %v\n", w.File, w.Err)
 	}
 
+	// Render precedence: the callers view, then the package summary,
+	// then the -out format of the tree view.
 	switch {
-	case *asMermaid:
-		tree.Mermaid(os.Stdout)
-	case *asCallers:
+	case *callersFlag:
 		tree.Callers(os.Stdout)
-	case *pkgSummary:
+	case summaryView:
 		tree.Pkgs(os.Stdout)
-	case *asJSON:
-		if err := tree.JSON(os.Stdout); err != nil {
-			fmt.Fprintf(os.Stderr, "symtree: json: %v\n", err)
-			os.Exit(1)
-		}
 	default:
-		tree.Markdown(os.Stdout)
+		switch *outFlag {
+		case "json":
+			if err := tree.JSON(os.Stdout); err != nil {
+				fmt.Fprintf(os.Stderr, "symtree: json: %v\n", err)
+				os.Exit(1)
+			}
+		case "yaml":
+			if err := tree.YAML(os.Stdout); err != nil {
+				fmt.Fprintf(os.Stderr, "symtree: yaml: %v\n", err)
+				os.Exit(1)
+			}
+		case "mermaid":
+			tree.Mermaid(os.Stdout)
+		default:
+			tree.Markdown(os.Stdout)
+		}
 	}
 }
 
