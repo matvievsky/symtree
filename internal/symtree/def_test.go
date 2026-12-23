@@ -233,7 +233,7 @@ func TestDefsFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(res.Found) != 1 || res.Found[0].Pkg != "beta" {
-		t.Errorf("with -with-tests: found = %+v", res.Found)
+		t.Errorf("with -tests: found = %+v", res.Found)
 	}
 }
 

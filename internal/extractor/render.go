@@ -53,7 +53,7 @@ func (t *Tree) Markdown(w io.Writer) {
 	}
 	fmt.Fprintf(&body, "---\n_total: %d symbols across %d packages_\n", total, len(t.Packages))
 	fmt.Fprintf(w, "# symtree — %s\n\n", t.Root)
-	fmt.Fprintf(w, "_generated %s · ~%s tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_\n\n",
+	fmt.Fprintf(w, "_generated %s · ~%s tokens · read-only go/ast inspection · _test.go excluded unless -tests_\n\n",
 		t.Generated.Format(time.RFC3339), formatTokens(body.Len()/4))
 	if hint := t.ignoredHint(); hint != "" {
 		fmt.Fprintf(w, "%s\n\n", hint)
@@ -78,7 +78,7 @@ func (t *Tree) ignoredHint() string {
 	if t.IgnoredDirs > 0 {
 		parts = append(parts, fmt.Sprintf("%d dirs", t.IgnoredDirs))
 	}
-	return fmt.Sprintf("_skipped %s via .symtreeignore (pass -no-ignore to inspect)_", strings.Join(parts, " and "))
+	return fmt.Sprintf("_skipped %s via .symtreeignore (pass -ignore none to inspect)_", strings.Join(parts, " and "))
 }
 
 // formatTokens renders a rough token estimate: a "k" suffix at and above 1000
@@ -125,8 +125,8 @@ func printSym(w io.Writer, s Symbol, pkgPath string) {
 	}
 }
 
-// Mermaid writes the resolved call graph as a mermaid flowchart (the -mermaid
-// flag): one node per caller and callee, one directed edge per resolved call.
+// Mermaid writes the resolved call graph as a mermaid flowchart (the -out mermaid
+// format): one node per caller and callee, one directed edge per resolved call.
 // Caller nodes are labeled pkg.Name — the same pkg#Name identity the resolver
 // keys callers by — and callee nodes carry the Symbol.Calls edge target
 // (pkgpath.Func or Type.Method). Node ids are assigned in sorted-label order
@@ -265,7 +265,7 @@ func (t *Tree) Pkgs(w io.Writer) {
 	fmt.Fprintf(w, "---\n_total: %d symbols, %d stubs, %d deps across %d packages_\n", totalSyms, totalStubs, totalDeps, len(t.Packages))
 }
 
-// JSON writes the machine-readable envelope used by the -json flag:
+// JSON writes the machine-readable envelope used by the -out json format:
 // {"root", "generated", "packages":[{"path","symbols"}]}. The encoding uses
 // the same map-based structure as the original tool so output stays
 // byte-compatible (keys sorted alphabetically by encoding/json).

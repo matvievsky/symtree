@@ -101,7 +101,7 @@ func TestResolveAmbiguous(t *testing.T) {
 		t.Fatal("Resolve succeeded on an ambiguous name")
 	}
 	msg := err.Error()
-	for _, want := range []string{"ambiguous", "-pkg", "a/store.go", "b/store.go"} {
+	for _, want := range []string{"ambiguous", "-deps", "a/store.go", "b/store.go"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("error %q missing %q", msg, want)
 		}

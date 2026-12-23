@@ -293,14 +293,14 @@ func TestTestFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if without.Total() != 1 {
-		t.Errorf("without -with-tests: Total = %d, want 1", without.Total())
+		t.Errorf("without -tests: Total = %d, want 1", without.Total())
 	}
 	with, err := Extract(dir, Options{IncludeTests: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if with.Total() != 2 {
-		t.Errorf("with -with-tests: Total = %d, want 2", with.Total())
+		t.Errorf("with -tests: Total = %d, want 2", with.Total())
 	}
 }
 

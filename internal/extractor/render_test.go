@@ -25,7 +25,7 @@ func TestMarkdownGolden(t *testing.T) {
 	tree.Markdown(&buf)
 	want := "# symtree — " + dir + `
 
-_` + "generated 2026-01-02T03:04:05Z · ~35 tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_" + `
+_` + "generated 2026-01-02T03:04:05Z · ~35 tokens · read-only go/ast inspection · _test.go excluded unless -tests_" + `
 
 ## m (2)
 - interface Reader @ m.go:4 · exported

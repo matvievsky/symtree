@@ -276,9 +276,9 @@ func TestIgnoredHint(t *testing.T) {
 		want        string
 	}{
 		{"no counters", 0, 0, ""},
-		{"files only", 3, 0, "_skipped 3 files via .symtreeignore (pass -no-ignore to inspect)_"},
-		{"dirs only", 0, 2, "_skipped 2 dirs via .symtreeignore (pass -no-ignore to inspect)_"},
-		{"both counters", 3, 2, "_skipped 3 files and 2 dirs via .symtreeignore (pass -no-ignore to inspect)_"},
+		{"files only", 3, 0, "_skipped 3 files via .symtreeignore (pass -ignore none to inspect)_"},
+		{"dirs only", 0, 2, "_skipped 2 dirs via .symtreeignore (pass -ignore none to inspect)_"},
+		{"both counters", 3, 2, "_skipped 3 files and 2 dirs via .symtreeignore (pass -ignore none to inspect)_"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -293,7 +293,7 @@ func TestIgnoredHint(t *testing.T) {
 }
 
 func TestIgnoredHintInRenderedOutput(t *testing.T) {
-	const hint = "_skipped 3 files and 2 dirs via .symtreeignore (pass -no-ignore to inspect)_"
+	const hint = "_skipped 3 files and 2 dirs via .symtreeignore (pass -ignore none to inspect)_"
 	pkg := Package{Path: "a", Symbols: []Symbol{{Pkg: "a", Kind: "func", Name: "F", Signature: "func F()", File: "a/a.go", Line: 3}}}
 	tests := []struct {
 		name     string

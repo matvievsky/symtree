@@ -28,7 +28,7 @@ type ResolvedSymbol struct {
 // name formats and file selection as Defs (-def). Exactly one declaration
 // must match: zero matches are an error, and several matches (a short name
 // colliding across the module) are an error listing the candidates and
-// suggesting -pkg or a pkg.Symbol qualified name.
+// suggesting -deps or a pkg.Symbol qualified name.
 func Resolve(dir string, opts Options, name string) (*ResolvedSymbol, error) {
 	q, err := parseDefName(name)
 	if err != nil {
@@ -94,7 +94,7 @@ func Resolve(dir string, opts Options, name string) (*ResolvedSymbol, error) {
 		for _, m := range matches {
 			fmt.Fprintf(&b, "\n  %s:%d: %s", m.File, m.Line, m.Qualified)
 		}
-		fmt.Fprintf(&b, "\nclarify with -pkg <substring> or a qualified name like pkgpath.Symbol")
+		fmt.Fprintf(&b, "\nclarify with -deps <paths> or a qualified name like pkgpath.Symbol")
 		return nil, fmt.Errorf("%s", b.String())
 	}
 }
