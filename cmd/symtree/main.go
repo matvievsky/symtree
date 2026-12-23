@@ -1,4 +1,7 @@
-// Command symtree prints a read-only symbol/interface tree of a Go codebase.
+// Command symtree prints a read-only symbol/interface tree of a codebase.
+//
+// Go is the supported language: AST extraction and symbol resolution run over
+// Go sources, and the LSP navigation modes use gopls.
 //
 // Usage:
 //
@@ -70,6 +73,16 @@ func main() {
 	if err := extractor.Register(symtree.GoExtractor{}); err != nil {
 		fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
 		os.Exit(1)
+	}
+
+	// CLI help states the supported language up front: the tool is
+	// language-agnostic by design, Go is the only implemented language.
+	flag.Usage = func() {
+		out := flag.CommandLine.Output()
+		fmt.Fprintf(out, "symtree prints a read-only symbol/interface tree of a codebase.\n")
+		fmt.Fprintf(out, "Go is the supported language.\n\n")
+		fmt.Fprintf(out, "Usage:\n\n  symtree [flags] <dir>\n\nFlags:\n\n")
+		flag.CommandLine.PrintDefaults()
 	}
 
 	asJSON := flag.Bool("json", false, "emit JSON")

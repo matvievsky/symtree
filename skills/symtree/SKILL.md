@@ -1,6 +1,6 @@
 ---
 name: symtree
-description: "Map a Go codebase: symbols, signatures, stubs, call edges, definitions, implementations, references."
+description: "Map a codebase: symbols, signatures, stubs, call edges, definitions, implementations, references. Go is the supported language."
 version: 0.3.0
 author: Alexey Matvievsky / matvievsky, Hermes Agent
 license: MIT
@@ -12,10 +12,11 @@ metadata:
 
 # Symtree Skill
 
-symtree builds a per-package tree of a Go codebase — types, funcs and methods
+symtree builds a per-package tree of a codebase — types, funcs and methods
 with exact signatures — methods include their receiver — exported flags, build
 tags, `file:line` locations, stub markers, and optionally statically resolvable
-call edges — through read-only `go/ast` inspection. It never builds, runs, or
+call edges — through read-only source inspection. Go is the supported language,
+analyzed through `go/ast`. It never builds, runs, or
 modifies the analyzed code, and the tool itself has zero module dependencies.
 
 **Hard rule — before any code-level reading:** never answer a question about what
@@ -28,6 +29,11 @@ state the tree exists to correct: after context compaction your code knowledge i
 secondhand, and contracts/docs describe *intended*, not *actual*, behavior.
 Package existence is never evidence of implementation depth. Models reach for
 grep out of habit; resist it.
+
+**Rule domain.** The rule above applies to Go, the supported language.
+symtree builds its tree and resolves symbols over Go sources only; for any
+other language it produces no code analysis, so never promise a symtree answer
+for a code-reality question outside Go.
 
 **Scope guard — anti-over-trigger:** the rule targets Go symbol and
 code-structure questions. It does not fire for configuration, infrastructure, or
@@ -141,18 +147,16 @@ is the single language gate for both analysis paths: extraction modes check
 the extractor registry, LSP navigation modes check the language-server
 registry. An unknown language exits 1 and lists the available names.
 
-- **Go is the supported language** — AST extraction, LSP navigation, and the
-  fallback below. Non-Go input is out of scope.
+- **go — full support.** AST extraction for every extraction mode, LSP
+  navigation through gopls, and the go/ast fallback below. Go is the
+  supported language.
 - **Fallback:** when `gopls` is missing from PATH, `-impl`/`-refs`/`-warmup`
   degrade to a best-effort go/ast scan and print a `⚠ fallback` note on
-  stderr and exit 0. For any other language a missing server prints an install
-  hint and exits 1.
+  stderr and exit 0.
 - **Extensibility:** the design is language-agnostic by construction — two
   unified interfaces keep adding a language small: implement
   `extractor.Extractor` and `Register` it for AST extraction, or add an
-  `lspclient.ServerSpec` entry for navigation. The LSP registry already
-  carries server specs for java/js/kotlin/python/ts, but they have no AST
-  extractor and are not part of the supported surface yet.
+  `lspclient.ServerSpec` entry for navigation. Only Go is implemented today.
 
 ## Task → Command
 

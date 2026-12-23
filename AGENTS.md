@@ -1,10 +1,15 @@
 # AGENTS.md — working in the symtree repo
 
 Guidance for coding agents (and humans) working on this repository. symtree is a
-read-only Go codebase mapper: `go/ast` in, markdown / JSON / mermaid out. It
+read-only codebase mapper: `go/ast` in, markdown / JSON / mermaid out. It
 never builds, runs, or modifies the code it analyzes. LSP navigation (`-impl`,
 `-refs`, `-warmup`) shells out to `gopls` as a read-only analyzer; every other
 mode is pure `go/ast`.
+
+**Languages:** Go is the supported language — AST extraction, symbol
+resolution, and LSP navigation are implemented for Go only. The design is
+language-agnostic at the interface level, but no other language is
+implemented today.
 
 ## Explore first, read later
 
