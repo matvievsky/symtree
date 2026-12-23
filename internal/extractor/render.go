@@ -235,18 +235,18 @@ func (t *Tree) Callers(w io.Writer) {
 	}
 }
 
-// Pkgs writes a package-summary view (the -pkgs flag): one header per package
-// with its symbol, type, and stub counts — the top-level map to read before
-// drilling into a package with -pkg. No signatures and no call edges, so it
-// stays small on large repos.
+// Pkgs writes a package-summary view (the -deps summary): one header per
+// package with its symbol, type, stub, and dependency counts — the top-level
+// map to read before drilling into a package with -deps. No signatures and no
+// call edges, so it stays small on large repos.
 func (t *Tree) Pkgs(w io.Writer) {
 	fmt.Fprintf(w, "# symtree — %s\n\n", t.Root)
-	fmt.Fprintf(w, "_generated %s · package summary · use -pkg to drill into a package_\n\n",
+	fmt.Fprintf(w, "_generated %s · package summary · use -deps to drill into a package_\n\n",
 		t.Generated.Format(time.RFC3339))
 	if hint := t.ignoredHint(); hint != "" {
 		fmt.Fprintf(w, "%s\n\n", hint)
 	}
-	totalSyms, totalStubs := 0, 0
+	totalSyms, totalStubs, totalDeps := 0, 0, 0
 	for _, p := range t.Packages {
 		types, stubs := 0, 0
 		for _, s := range p.Symbols {
@@ -259,9 +259,10 @@ func (t *Tree) Pkgs(w io.Writer) {
 		}
 		totalSyms += len(p.Symbols)
 		totalStubs += stubs
-		fmt.Fprintf(w, "## %s  (%d symbols · %d types · %d stubs)\n\n", p.Path, len(p.Symbols), types, stubs)
+		totalDeps += p.Deps
+		fmt.Fprintf(w, "## %s  (%d symbols · %d types · %d stubs · %d deps)\n\n", p.Path, len(p.Symbols), types, stubs, p.Deps)
 	}
-	fmt.Fprintf(w, "---\n_total: %d symbols, %d stubs across %d packages_\n", totalSyms, totalStubs, len(t.Packages))
+	fmt.Fprintf(w, "---\n_total: %d symbols, %d stubs, %d deps across %d packages_\n", totalSyms, totalStubs, totalDeps, len(t.Packages))
 }
 
 // JSON writes the machine-readable envelope used by the -json flag:

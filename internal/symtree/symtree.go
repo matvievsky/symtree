@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -180,6 +181,7 @@ func buildTree(root string, sources []Source, scanWarnings []Warning, opts Optio
 		Warnings:  scanWarnings,
 	}
 	byPkg := map[string][]Symbol{}
+	depsByPkg := map[string]map[string]bool{}
 	for _, src := range sources {
 		fset := token.NewFileSet()
 		f, perr := parser.ParseFile(fset, src.Path, src.Code, parser.ParseComments)
@@ -189,6 +191,16 @@ func buildTree(root string, sources []Source, scanWarnings []Warning, opts Optio
 		}
 		if rec != nil {
 			rec.recordFile(f, src.Pkg)
+		}
+		for _, imp := range f.Imports {
+			path, uerr := strconv.Unquote(imp.Path.Value)
+			if uerr != nil {
+				continue
+			}
+			if depsByPkg[src.Pkg] == nil {
+				depsByPkg[src.Pkg] = map[string]bool{}
+			}
+			depsByPkg[src.Pkg][path] = true
 		}
 		tags := buildTags(f)
 		unsupported := strings.HasSuffix(src.Path, "_unsupported.go") || strings.HasSuffix(src.Path, "_stub.go")
@@ -206,7 +218,7 @@ func buildTree(root string, sources []Source, scanWarnings []Warning, opts Optio
 		if !pkgMatches(opts.PkgFilter, p) {
 			continue
 		}
-		tree.Packages = append(tree.Packages, Package{Path: p, Symbols: byPkg[p]})
+		tree.Packages = append(tree.Packages, Package{Path: p, Symbols: byPkg[p], Deps: len(depsByPkg[p])})
 	}
 	if rec != nil {
 		rec.resolve(tree)

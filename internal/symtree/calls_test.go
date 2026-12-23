@@ -422,9 +422,9 @@ func Todo() { panic("todo") }
 	tree.Pkgs(&buf)
 	out := buf.String()
 	for _, want := range []string{
-		"## alpha  (3 symbols · 1 types · 1 stubs)",
-		"## beta  (1 symbols · 0 types · 0 stubs)",
-		"_total: 4 symbols, 1 stubs across 2 packages_",
+		"## alpha  (3 symbols · 1 types · 1 stubs · 0 deps)",
+		"## beta  (1 symbols · 0 types · 0 stubs · 0 deps)",
+		"_total: 4 symbols, 1 stubs, 0 deps across 2 packages_",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("Pkgs missing %q:\n%s", want, out)

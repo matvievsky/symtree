@@ -229,7 +229,7 @@ func TestCallers(t *testing.T) {
 }
 
 func TestPkgs(t *testing.T) {
-	header := "# symtree — /repo\n\n_generated 2026-01-02T03:04:05Z · package summary · use -pkg to drill into a package_\n\n"
+	header := "# symtree — /repo\n\n_generated 2026-01-02T03:04:05Z · package summary · use -deps to drill into a package_\n\n"
 	tests := []struct {
 		name string
 		tree *Tree
@@ -238,24 +238,24 @@ func TestPkgs(t *testing.T) {
 		{
 			name: "empty tree",
 			tree: mkTree(),
-			want: header + "---\n_total: 0 symbols, 0 stubs across 0 packages_\n",
+			want: header + "---\n_total: 0 symbols, 0 stubs, 0 deps across 0 packages_\n",
 		},
 		{
 			name: "counts types and stubs",
 			tree: mkTree(
-				Package{Path: "a", Symbols: []Symbol{
+				Package{Path: "a", Deps: 2, Symbols: []Symbol{
 					{Pkg: "a", Kind: "struct", Name: "S"},
 					{Pkg: "a", Kind: "func", Name: "F", Stub: "TODO"},
 					{Pkg: "a", Kind: "func", Name: "G"},
 				}},
-				Package{Path: "b", Symbols: []Symbol{
+				Package{Path: "b", Deps: 1, Symbols: []Symbol{
 					{Pkg: "b", Kind: "interface", Name: "I"},
 				}},
 			),
 			want: header +
-				"## a  (3 symbols · 1 types · 1 stubs)\n\n" +
-				"## b  (1 symbols · 1 types · 0 stubs)\n\n" +
-				"---\n_total: 4 symbols, 1 stubs across 2 packages_\n",
+				"## a  (3 symbols · 1 types · 1 stubs · 2 deps)\n\n" +
+				"## b  (1 symbols · 1 types · 0 stubs · 1 deps)\n\n" +
+				"---\n_total: 4 symbols, 1 stubs, 3 deps across 2 packages_\n",
 		},
 	}
 	for _, tt := range tests {

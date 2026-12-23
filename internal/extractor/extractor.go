@@ -64,6 +64,9 @@ type Tree struct {
 type Package struct {
 	Path    string // repo-relative directory path
 	Symbols []Symbol
+	// Deps is the number of distinct import package paths across the
+	// package's included files.
+	Deps int
 }
 
 // Symbol is one declared entity.
