@@ -69,56 +69,81 @@ sha256sum -c SHA256SUMS.txt 2>/dev/null || shasum -a 256 -c SHA256SUMS.txt
 
 Available targets: `linux/amd64`, `linux/arm64`, `darwin/amd64`,
 `darwin/arm64`, `windows/amd64` (`.exe`). The basic AST modes (`tree`,
-`-def`, `-calls`, `-mermaid`, …) need nothing else installed — neither Go
-nor gopls; only the LSP modes (`-impl`, `-refs`, `-warmup`) additionally
-require `gopls` on PATH.
+`-def`, `-calls`, `-out mermaid`, …) need nothing else installed — neither Go
+nor gopls; the LSP modes (`-impl`, `-refs`, `-warmup`) use `gopls` when it is
+on PATH, and `-impl`/`-refs` fall back to a best-effort `go/ast` scan when it
+is not.
 
 ## Usage
 
-```
-symtree [flags] <dir>
+```text
+Usage of symtree [flags] <dir>:
 
-Flags:
-  -json         emit machine-readable JSON instead of markdown
-  -with-tests   include _test.go files (excluded by default)
-  -ignore p,q   comma-separated ignore patterns, merged with
-                .symtreeignore rules
-  -no-ignore    disable .symtreeignore and -ignore (full scan)
-  -lang name    language of the analyzed code (default "go")
-  -pkg a,b      comma-separated package-path substrings to include
-                (e.g. -pkg internal/client,internal/apply)
-  -calls        resolve statically derivable outgoing call edges per
-                func/method (default off; output unchanged without it)
-  -mermaid      emit the resolved call graph as a mermaid flowchart
-                (implies -calls; deterministic, sorted + deduped)
-  -callers      emit a reverse call index, callee -> sorted callers
-                (implies -calls); the "what breaks if I change X" view
-  -pkgs         emit a package summary (symbol/type/stub counts), no
-                signatures — the top-level map to read before -pkg
-  -def a,b      extract the exact source of named declarations
-                (funcs, methods, types; comma-separated list)
-  -impl sym     list implementations of an interface via gopls LSP
-  -refs sym     list every reference to a symbol via gopls LSP
-  -warmup       warm up the gopls workspace index and exit
-  -lsp-direct   run gopls serve directly instead of via the shared
-                daemon (strict sandboxes; combine with -impl/-refs/-warmup)
-  -version      print "symtree <version>" and exit
+Views & Navigation:
+  -deps [list]
+        without args (or "all"): emit package/module summary & dependency counts;
+        with comma-separated paths (e.g. -deps internal/store,api): filter tree to matching modules
+  -def string
+        extract verbatim source of named declarations (comma-separated)
+  -impl string
+        list implementations of a symbol (LSP with AST fallback)
+  -refs string
+        list all references to a symbol (LSP with AST fallback)
+  -callers
+        emit reverse call index: callee -> callers
+
+Modifiers & Filters:
+  -calls
+        include outgoing call edges per symbol
+  -out string
+        output format: md, json, yaml, mermaid (default "md")
+  -lang string
+        target language(s): auto, go (default "auto")
+  -ignore string
+        comma-separated ignore patterns merged with .symtreeignore ("none" disables all)
+  -tests
+        include test files (*_test.go, etc.)
+
+System:
+  -warmup
+        pre-warm the LSP workspace index for target language and exit
+  -lsp-direct
+        run LSP server directly without shared background daemon
+  -version
+        print version and exit
 ```
 
-LSP modes (`-impl`, `-refs`, `-warmup`) require `gopls` on PATH and are
-mutually exclusive with each other and with the AST modes; every other mode
-is pure `go/ast` and never spawns a subprocess.
+Language selection is automatic — the `-lang` default `auto` detects the
+language from the target directory, and `go` is the only explicit target.
+`-out` defaults to `md`.
+
+### Output formats
+
+Which `-out` formats apply depends on the view:
+
+| View | Formats |
+|---|---|
+| tree | `md` (default), `json`, `yaml`, `mermaid` |
+| `-def`, `-impl`, `-refs` | `md`, `json` |
+| `-callers`, `-deps` package summary | `md` |
+
+The LSP modes (`-impl`, `-refs`, `-warmup`) query a local
+[gopls](https://github.com/golang/tools/tree/master/gopls) over JSON-RPC
+2.0 (stdio); `-impl` and `-refs` fall back to a best-effort `go/ast` scan
+when gopls is unavailable. Every other mode is pure `go/ast` and never
+spawns a subprocess.
 
 Examples:
 
 ```sh
 symtree .                          # markdown tree of the current module
-symtree -json ./... > tree.json    # machine-readable form
-symtree -pkg internal/store .     # only packages whose path contains "internal/store"
-symtree -with-tests .              # include test files
+symtree -out json . > tree.json    # machine-readable form
+symtree -out yaml . > tree.yaml    # YAML form
+symtree -deps .                    # package/module summary with dependency counts
+symtree -deps internal/store .     # filter the tree to modules whose path matches
+symtree -tests .                   # include test files
 symtree -calls .                   # include resolved call edges
-symtree -pkgs .                    # package summary (counts only)
-symtree -mermaid .                 # call graph as a mermaid flowchart
+symtree -out mermaid .             # flowchart view
 symtree -callers .                 # reverse index: who calls what
 ```
 
@@ -136,20 +161,20 @@ slash-separated path relative to the scan root (`gen/`,
 `internal/mocks/**`); a trailing `/` restricts a rule to directories;
 `**` spans zero or more path segments; `*` and `?` match within one
 segment and `[a-z]` classes are supported; `#` comments and blank lines
-are dropped. `-no-ignore` disables both sources for a full scan. When
+are dropped. `-ignore none` disables both sources for a full scan. When
 rules cut files or directories, a hint line follows the header metadata:
-`_skipped N files via .symtreeignore (pass -no-ignore to inspect)_`
+`_skipped N files via .symtreeignore (pass -ignore none to inspect)_`
 (`N files and M dirs` when both counters are non-zero). `-def` still
 resolves ignored declarations and marks them with a trailing
-` [ignored]`. During the `-pkgs` recon phase, move noisy generated code
-into `.symtreeignore` to keep the map focused.
+` [ignored]`. During the `-deps` package-summary phase, move noisy
+generated code into `.symtreeignore` to keep the map focused.
 
 ### Example output
 
 ```markdown
 # symtree — ./bench/testdata/fixture
 
-_generated … · ~6.4k tokens · read-only go/ast inspection · _test.go excluded unless -with-tests_
+_generated … · ~6.4k tokens · read-only go/ast inspection · _test.go excluded unless -tests_
 
 ## store (8)
 - interface Store @ store.go:11 · exported
@@ -171,11 +196,12 @@ _total: 273 symbols across 23 packages_
 
 The header's `~N tokens` is a rough budget estimate (output bytes / 4) — check
 it before feeding a slice to an LLM so you know whether it fits a subagent's
-context or needs narrowing with `-pkg`.
+context or needs narrowing with `-deps`.
 
-JSON output mirrors the same structure (`generated`, `packages[]` with
-`path` and `symbols[]` entries carrying `kind`, `name`, `exported`,
-`signature`, `file`, `line`, `members`, and `calls` when `-calls` is on).
+The `-out json` rendering mirrors the same structure (`generated`,
+`packages[]` with `path` and `symbols[]` entries carrying `kind`, `name`,
+`exported`, `signature`, `file`, `line`, `members`, and `calls` when `-calls`
+is on); `-out yaml` carries the same data.
 
 Method signatures include the receiver. With `-calls`, func/method lines may
 carry an indented call-edges line (two-space indent, sorted and
@@ -194,7 +220,7 @@ and cross-package funcs keep the full `pkg.Func` (`alpha.Normalize`),
 mapped through the root `go.mod`. Builtins, closures, interface-typed
 receivers, external packages, and chained/field selectors are skipped by
 design — absence of an edge does not mean the call does not exist.
-`-pkg` and `-calls` combine: resolution covers the whole module, the filter
+`-deps` and `-calls` combine: resolution covers the whole module, the filter
 only narrows the rendered output.
 
 ## Exact declaration source: `-def`
@@ -207,13 +233,13 @@ instead of `cat`/`sed` when you need one declaration, not a whole file.
 Name forms: `Tree` (bare name), `callRecorder.edge` or
 `(*callRecorder).edge` (method; the receiver is normalized),
 `internal/symtree.Tree` (package-qualified). Comma-separated lists extract
-several symbols at once; `-pkg` and `-with-tests` filter as usual. A missing
+several symbols at once; `-deps` and `-tests` filter as usual. A missing
 symbol is reported on stderr and exits 1.
 
 ```sh
 symtree -def Tree .
 symtree -def Extract,callRecorder.edge .
-symtree -def internal/symtree.Tree -json .
+symtree -def internal/symtree.Tree -out json .
 ```
 
 Real output (this repo):
@@ -236,8 +262,8 @@ type Tree struct {
 ```
 ````
 
-With `-json` the same data is emitted as a list of objects carrying `pkg`,
-`kind`, `name`, `file`, `start_line`, `end_line`, and `source`.
+With `-out json` the same data is emitted as a list of objects carrying
+`pkg`, `kind`, `name`, `file`, `start_line`, `end_line`, and `source`.
 
 ## LSP navigation: `-impl`, `-refs`, `-warmup`
 
@@ -247,16 +273,14 @@ querying a local [gopls](https://github.com/golang/tools/tree/master/gopls)
 over JSON-RPC 2.0 (stdio) through `internal/lspclient` — still zero module
 dependencies, standard library only.
 
-**gopls is required ONLY for `-impl`, `-refs`, and `-warmup`.** Every other
-mode (`-def`, `-pkgs`, `-calls`, `-callers`, `-mermaid`, `-json`, plain tree)
-runs on `go/ast` alone and never spawns a subprocess. If gopls is missing,
-the LSP modes fail fast with:
+**gopls is used by `-impl`, `-refs`, and `-warmup` only.** Every other mode
+(`-def`, `-deps`, `-calls`, `-callers`, `-out`, plain tree) runs on `go/ast`
+alone and never spawns a subprocess. When gopls is missing, `-impl` and
+`-refs` fall back to a best-effort `go/ast` scan and report the fallback on
+stderr.
 
-```
-symtree: gopls not found in PATH; required for -impl, -refs, and -warmup
-```
-
-Install gopls once if you need those modes:
+Install gopls once if you want the LSP-backed modes to run against the real
+index:
 
 ```sh
 go install golang.org/x/tools/gopls@latest
@@ -298,8 +322,8 @@ Real output (truncated):
 ...
 ```
 
-`-impl` and `-refs` accept the same name forms as `-def`, honor `-pkg` and
-`-with-tests` as resolution filters, and support `-json`
+`-impl` and `-refs` accept the same name forms as `-def`, honor `-deps` and
+`-tests` as resolution filters, and support `-out json`
 (`target` + `locations[]` with `file`, `line`, `col`, `snippet`).
 
 ### `-warmup` — pre-warm the daemon at session start
@@ -344,7 +368,7 @@ flowchart TD
     SYM --> LSP
 
     TREE --> DEF["-def: exact declaration source"]
-    TREE --> GRAPHS["-pkgs / -calls / -callers / -mermaid / -json"]
+    TREE --> GRAPHS["-deps / -calls / -callers / -out"]
 ```
 
 The agent gets from each engine: precise declaration source and a call graph

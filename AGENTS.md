@@ -1,10 +1,10 @@
 # AGENTS.md — working in the symtree repo
 
 Guidance for coding agents (and humans) working on this repository. symtree is a
-read-only codebase mapper: `go/ast` in, markdown / JSON / mermaid out. It
+read-only codebase mapper: `go/ast` in, markdown / JSON / YAML / mermaid out. It
 never builds, runs, or modifies the code it analyzes. LSP navigation (`-impl`,
-`-refs`, `-warmup`) shells out to `gopls` as a read-only analyzer; every other
-mode is pure `go/ast`.
+`-refs`, `-warmup`) shells out to `gopls` as a read-only analyzer, falling back
+to `go/ast` for Go when it is missing; every other mode is pure `go/ast`.
 
 **Languages:** Go is the supported language — AST extraction, symbol
 resolution, and LSP navigation are implemented for Go only. The design is
@@ -18,28 +18,28 @@ reads. symtree maps this very repo — dogfood it:
 
 ```
 go build -o /tmp/symtree ./cmd/symtree
-/tmp/symtree -pkgs .                  # package map: where is what
-/tmp/symtree -pkg internal/symtree .  # brief-sized slice of one package
+/tmp/symtree -deps .                  # package map: where is what
+/tmp/symtree -deps internal/symtree . # brief-sized slice of one package
 /tmp/symtree -callers .               # who calls X (reverse index)
-/tmp/symtree -mermaid .               # call graph as a diagram
+/tmp/symtree -out mermaid .           # call graph as a diagram
 ```
 
 Cache it once (`> out/symtree.md`) and grep it instead of re-reading files. If a
-slice runs past ~300 lines, narrow it with `-pkg` rather than reading it whole.
+slice runs past ~300 lines, narrow it with `-deps` rather than reading it whole.
 
 ## Task → Command
 
 - Understand structure → `symtree .`
-- Package map → `symtree -pkgs .`
-- Slice one package → `symtree -pkg internal/symtree .`
+- Package map → `symtree -deps .`
+- Slice one package → `symtree -deps internal/symtree .`
 - What calls X → `symtree -callers .`
-- Call graph diagram → `symtree -mermaid .`
+- Call graph diagram → `symtree -out mermaid .`
 - Read one declaration exactly → `symtree -def Symbol .` — instead of
   `cat`/`sed` on the file
-- What implements interface X → `symtree -impl X .` (needs gopls) — instead of
-  grepping for the type name
-- Where is X used → `symtree -refs X .` (needs gopls) — instead of grep;
-  includes interface-typed call sites
+- What implements interface X → `symtree -impl X .` (gopls-backed, go/ast
+  fallback) — instead of grepping for the type name
+- Where is X used → `symtree -refs X .` (gopls-backed, go/ast fallback) —
+  instead of grep; includes interface-typed call sites
 - Warm the gopls index at session start → `symtree -warmup .`
 - Find unfinished work → `symtree . | grep STUB`
 

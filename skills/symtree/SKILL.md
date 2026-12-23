@@ -1,7 +1,7 @@
 ---
 name: symtree
 description: "Map a codebase: symbols, signatures, stubs, call edges, definitions, implementations, references. Go is the supported language."
-version: 0.3.0
+version: 0.4.0
 author: Alexey Matvievsky / matvievsky, Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -66,9 +66,10 @@ answer from what is already in context.
 
 - Go toolchain — only `go build` needs it; symtree has no module dependencies.
 - A checkout of the symtree repo.
-- `gopls` — only for `-impl`, `-refs`, `-warmup`:
-  `go install golang.org/x/tools/gopls@latest`. Every other mode is pure
-  `go/ast` and spawns no subprocesses.
+- `gopls` — used by `-impl`, `-refs`, `-warmup`:
+  `go install golang.org/x/tools/gopls@latest`. When it is missing, those
+  modes fall back to a best-effort `go/ast` scan for Go. Every other mode is
+  pure `go/ast` and spawns no subprocesses.
 
 ## Install
 
@@ -101,51 +102,60 @@ symtree [flags] <repo-dir> > out/<project>.md
 
 Flags:
 
-- `-lang <name>` — language of the analyzed code; default `go`. The single
-  language gate for both paths: extraction modes check the extractor registry,
-  LSP modes check the language-server registry; see Languages.
-- `-pkg <substr,substr>` — keep only packages whose relative dir path contains
-  one of the substrings; keeps output brief-sized.
-- `-calls` — resolve statically derivable outgoing call edges per
-  func/method. Default off; without it the output is byte-identical to the
-  historical format.
-- `-mermaid` — emit the resolved call graph as a mermaid flowchart; implies
-  `-calls`. Deterministic: sorted, deduped nodes and edges.
-- `-callers` — emit a reverse call index, callee → sorted unique callers,
-  implies `-calls`; the "what breaks if I change this" view.
-- `-pkgs` — emit a package summary with symbol/type/stub counts, no signatures.
+- `-deps [list]` — package view. Bare `-deps` or `-deps all` emits the
+  package/module summary with symbol, type, and stub counts plus dependency
+  counts, no signatures. A comma-separated list of path substrings instead
+  filters the tree to matching packages; it keeps output brief-sized.
 - `-def <name[,name...]>` — print the verbatim source of named declarations —
   funcs, methods, types — with doc comments. Name forms: `Tree`,
   `callRecorder.edge`, `(*callRecorder).edge`, `internal/symtree.Tree`.
-  Missing symbol → stderr + exit 1. `-json` supported.
-- `-impl <symbol>` — list implementations of an interface via gopls; needs
-  gopls on PATH.
-- `-refs <symbol>` — list every reference to a symbol via gopls — needs gopls
-  on PATH — including interface-dispatch call sites.
-- `-warmup` — warm the gopls workspace index and exit.
-- `-lsp-direct` — run `gopls serve` without the shared daemon, for strict
-  sandboxes; combine with `-impl`/`-refs`/`-warmup`.
-- `-with-tests` — include `_test.go` files, excluded by default.
+  Missing symbol → stderr + exit 1. `-out json` supported.
+- `-impl <symbol>` — list implementations of an interface. gopls-backed with
+  a best-effort `go/ast` fallback when gopls is missing.
+- `-refs <symbol>` — list every reference to a symbol — gopls-backed with the
+  same fallback — including interface-dispatch call sites.
+- `-callers` — emit a reverse call index, callee → sorted unique callers;
+  implies `-calls`; the "what breaks if I change this" view. Markdown only.
+- `-calls` — resolve statically derivable outgoing call edges per
+  func/method. Default off; without it the output is byte-identical to the
+  historical format.
+- `-out <format>` — output format, default `md`: `md`, `json`, `yaml`,
+  `mermaid`. Supported formats depend on the view: the tree accepts all
+  four, navigation and definition views accept `md` and `json`, the callers
+  view and the package summary accept `md` only. An unsupported combination
+  exits 1. Mermaid renders the resolved call graph as a flowchart; it implies
+  `-calls` and is deterministic — sorted, deduped nodes and edges.
+- `-lang <name>` — target language, default `auto`, which detects the
+  language from the target directory; an explicit value skips detection. The
+  single language gate for both paths: extraction modes check the extractor
+  registry, LSP modes check the language-server registry; see Languages.
 - `-ignore <pat[,pat...]>` — comma-separated ignore patterns, merged with
-  .symtreeignore rules. A per-root `.symtreeignore` file feeds the same
-  matcher; its syntax is a gitignore-syntax subset: name patterns, `!`
-  re-includes, trailing `/` for dir-only rules, `#` comments.
-- `-no-ignore` — disable .symtreeignore and -ignore for a full scan.
-- `-json` — machine-readable output.
+  .symtreeignore rules. The value `none` disables all ignore rules. A
+  per-root `.symtreeignore` file feeds the same matcher; its syntax is a
+  gitignore-syntax subset: name patterns, `!` re-includes, trailing `/` for
+  dir-only rules, `#` comments.
+- `-tests` — include `_test.go` files, excluded by default.
+- `-warmup` — warm the LSP workspace index for the target language and exit.
+- `-lsp-direct` — run the language server directly without the shared daemon,
+  for strict sandboxes; combine with `-impl`/`-refs`/`-warmup`.
 - `-version` — print `symtree <version>` and exit.
 
-Output modes are exclusive; when several are set `-def` wins, then the first
-of `-mermaid`, `-callers`, `-pkgs`, `-json`. LSP modes — `-impl`, `-refs`,
-`-warmup` — are mutually exclusive with each other and with all AST modes;
-`-json` is an output modifier for them and `-pkg`/`-with-tests` are shared
-resolution filters.
+View selection: when several views are set, `-def` wins, then `-callers`,
+then the package summary, then the `-out` format. LSP navigation modes —
+`-impl`, `-refs`, `-warmup` — are mutually exclusive with each other and
+with the AST views; `-out json` is an output modifier for them and
+`-deps`/`-tests` are shared filters. `-lsp-direct` combines with exactly one
+navigation mode.
 
 ## Languages
 
-`-lang <name>` selects the language of the analyzed code; default `go`. It
-is the single language gate for both analysis paths: extraction modes check
-the extractor registry, LSP navigation modes check the language-server
-registry. An unknown language exits 1 and lists the available names.
+`-lang <name>` selects the language of the analyzed code; default `auto`
+detects the language from the target directory — a `go.mod` marks the module,
+otherwise the scan looks for `.go` sources — and an explicit value skips
+detection. It is the single language gate for both analysis paths: extraction
+modes check the extractor registry, LSP navigation modes check the
+language-server registry. An unknown language exits 1 and lists the available
+names.
 
 - **go — full support.** AST extraction for every extraction mode, LSP
   navigation through gopls, and the go/ast fallback below. Go is the
@@ -164,12 +174,12 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 
 - Understand project structure → `symtree .`; then `grep '^## ' out/proj.md`
   for the package inventory
-- Package map of a big repo → `symtree -pkgs .`
-- Brief-sized slice for a delegate → `symtree -pkg internal/client .`
-- What does X call / trace a flow → `symtree -calls -pkg <target> .`
+- Package map of a big repo → `symtree -deps .`
+- Brief-sized slice for a delegate → `symtree -deps internal/client .`
+- What does X call / trace a flow → `symtree -calls -deps <target> .`
 - Reverse: what breaks if I change X → `symtree -callers .` then grep the
   callee; or `grep -n 'X\.Method' out/proj.md` on a cached tree
-- Call graph as a diagram → `symtree -mermaid -pkg <target> .`
+- Call graph as a diagram → `symtree -out mermaid -deps <target> .`
 - Read one declaration exactly → `symtree -def Symbol .` — INSTEAD OF
   `cat`/`sed` on the file; returns only the declaration with doc comments
 - What implements interface X → `symtree -impl X .` — INSTEAD OF grepping
@@ -178,7 +188,7 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
   interface-typed call sites grep cannot see
 - Warm the daemon before a navigation burst → `symtree -warmup .`
 - Find unfinished work → `symtree . | grep STUB`
-- One symbol's signature → `symtree -pkg <p> . | grep '<Symbol>'`
+- One symbol's signature → `symtree -deps <p> . | grep '<Symbol>'`
 
 ## Output Format
 
@@ -215,8 +225,8 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 - Interface dispatch is invisible: go/ast without go/types cannot tell which
   concrete type backs an interface value. Before trusting a missing edge in a
   refactor, recover implementations with `symtree -impl <Interface> .` —
-  gopls-backed, requires gopls on PATH — instead of grep.
-- `-pkg` and `-calls` combine: resolution covers every package of the module;
+  gopls-backed with a go/ast fallback — instead of grep.
+- `-deps` and `-calls` combine: resolution covers every package of the module;
   the filter only narrows the rendered output.
 - Reverse lookup: `-callers` emits a dedicated callee → callers index; on a
   cached tree, grep the `calls:` lines instead.
@@ -225,7 +235,7 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 
 1. Package paths in the tree are relative directories, e.g. `internal/client`,
    not import paths. Fine for wiring; note it when import paths matter.
-2. `_test.go` files are excluded by default — add `-with-tests` when test
+2. `_test.go` files are excluded by default — add `-tests` when test
    helpers matter.
 3. Stub detection is heuristic. Error-literal markers match by PREFIX,
    case-insensitive and trimmed: a string containing "todo" mid-text is NOT a
@@ -237,9 +247,9 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
    per-package slices, or query a cached tree with grep/sed section reads
    instead of reading the whole file.
 6. Stop signal: if the output exceeds ~300 lines, do NOT read it whole — rerun
-   with `-pkg` for the subtree you need. A wall of lines burns context and hides
+   with `-deps` for the subtree you need. A wall of lines burns context and hides
    the answer.
-7. Noisy generated code bloats the map — during the `-pkgs` recon phase, move
+7. Noisy generated code bloats the map — during the `-deps` summary recon phase, move
    it into `.symtreeignore` to keep the package summary focused.
 
 ## Verification
