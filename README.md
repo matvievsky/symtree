@@ -8,9 +8,10 @@
 [![Dependencies](https://img.shields.io/badge/deps-0-brightgreen)](https://github.com/matvievsky/symtree/blob/main/go.mod)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-A read-only `go/ast` symbol/interface tree extractor for Go codebases.
+A read-only symbol/interface tree extractor for codebases — language-agnostic
+by design, with Go as the supported language today.
 
-`symtree` lists every type, struct, interface, function, and method in a Go
+`symtree` lists every type, struct, interface, function, and method in a
 tree with its full signature (methods include their receiver), `file:line`,
 exported flag, build tags, stub markers (`panic` / `nobod` /
 `unsupported-file` / `not-implemented` / `todo` / `todo-comment`), and
@@ -19,13 +20,15 @@ result is a compact, precise code summary meant to feed LLM agent briefs and
 delegation context instead of reading whole files.
 
 **Design constraints:** single-purpose, deterministic, standard library only
-— zero dependencies. The CLI is `symtree [flags] <dir>`
+— zero dependencies. Language-agnostic at the interface level: extraction
+sits behind the `extractor` contract, navigation behind the `lspclient`
+language-server registry. The CLI is `symtree [flags] <dir>`
 built on the `flag` package. Output format is stable; call edges are
 additive — they appear only with `-calls`.
 
 ## Why
 
-When an LLM agent (or a human) needs to understand an unfamiliar Go
+When an LLM agent (or a human) needs to understand an unfamiliar
 codebase, reading whole files burns context on imports, comments, blank
 lines, and function bodies that rarely matter for orientation. `symtree`
 gives you the skeleton: what exists, where it lives, what it looks like,
@@ -114,8 +117,13 @@ System:
 ```
 
 Language selection is automatic — the `-lang` default `auto` detects the
-language from the target directory, and `go` is the only explicit target.
-`-out` defaults to `md`.
+language from the target directory; `go` is the only explicit target today.
+The design is language-agnostic by construction — extraction checks the
+`extractor` registry, LSP navigation the language-server registry, which
+already carries specs for java, kotlin, python, ts, and js (no AST
+extractor yet, so they are not part of the supported surface). See the
+skill's Languages section for the extensibility contract. `-out` defaults
+to `md`.
 
 ### Output formats
 
