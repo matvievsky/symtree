@@ -1,7 +1,7 @@
 ---
 name: symtree
 description: "Map a codebase: symbols, signatures, stubs, call edges."
-version: 0.5.1
+version: 0.5.2
 author: Alexey Matvievsky / matvievsky, Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -50,9 +50,12 @@ answer from what is already in context.
   Grep answering a code-level question is the failure mode, not the shortcut.
 - Before writing a delegation brief: pull exact signatures so the delegate
   WIRES existing helpers instead of re-implementing them.
-- Before delegating a blind-write slice: grep the cache for the slice's target
-  symbols — zero hits is the clean-slate check that the work is truly
-  unwritten; any hits give `file:line` anchors for the brief.
+- Before delegating a blind-write slice: check the target symbols with
+  `symtree -deps <pkg> .` and `symtree -def <Symbol> .`. A `-def` exit 1
+  is the clean-slate check that the work is truly unwritten. Any hit
+  gives an exact signature and a `file:line` anchor for the brief.
+  Grep only on symtree output itself, never on source files, for this
+  check.
 - Duplication audits: "is X already implemented?" — query the tree, don't read
   whole files.
 - Call graph questions: "what does X call", "who calls X" — run with `-calls`.
@@ -61,6 +64,50 @@ answer from what is already in context.
 - Don't use for: LOC/language statistics — use a codebase-inspection tool;
   languages without an extractor — see the Languages section; or dynamic
   behavior such as reflection, plugins, and generated code paths.
+
+## Delegation protocol
+
+The hard rule above binds delegation as well as direct answers. A brief
+built from grep anchors and a delegate that never sees the rule is the
+observed failure mode. The three gates below close it.
+
+**Gate 1 — coordinator, before dispatch.** Run this before writing the
+brief, not after.
+
+- Run `symtree -version`. A missing binary, or a version older than the
+  repo skill version, blocks dispatch until Install is done. Fix the
+  install first; do not dispatch on a stale binary.
+- Run `symtree -deps <pkg> .` for every target package.
+- Run `symtree -def <Symbol> .` for every signature the brief will
+  name. Every anchor in the brief must come from this output.
+- Add `-impl`, `-refs`, or `-callers` when the slice touches an
+  interface, a shared helper, or a change with callers.
+- Grep during brief assembly is allowed only on symtree output and on
+  literal strings symtree does not index, such as error text or config
+  keys. Grep for signatures, stubs, or callers is a gate failure.
+- Paste the slice output into the brief. The brief is the only context
+  the delegate receives.
+
+**Gate 2 — delegate, STEP 0.** Skills do not reach a delegate on their
+own, so the brief inlines this protocol. STEP 0 runs the exact
+symtree commands from Gate 1 in one batched call, before any source
+read or edit. A symbol missing from the tree, or a brief anchor that
+differs from the tree, goes to the report as a blocker. It is never
+resolved by silent grep recon.
+
+**Gate 3 — delegate report and acceptance.** The report must contain a
+`## Symtree evidence` section with one line each: binary version,
+commands run verbatim, slices consumed, missing symbols. A report
+without this section is incomplete. Before acceptance, the coordinator
+checks the live transcript with `grep -c -i symtree <transcript-log>`.
+A count of zero, or a missing evidence section, rejects the slice
+even when build and test gates are green. Green gates prove the code
+works. They do not prove the protocol was followed.
+
+**Fallback.** When the binary cannot be installed, or the language
+has no extractor, the brief states the fallback in plain text:
+grep anchors plus `go doc` for Go. The coordinator records the
+exception in the dispatch note. A silent skip is never acceptable.
 
 ## Prerequisites
 
@@ -254,6 +301,11 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
    the answer.
 7. Noisy generated code bloats the map — during the `-deps` summary recon phase, move
    it into `.symtreeignore` to keep the package summary focused.
+8. Dispatching a brief assembled from grep recon feels faster and breaks
+   the Delegation protocol. The cost lands in the delegate: invented
+   anchors, a false API name, and zero symtree calls in the transcript.
+   Gate 1 runs before the brief exists. Gate 3 checks the transcript
+   before acceptance.
 
 ## Verification
 
