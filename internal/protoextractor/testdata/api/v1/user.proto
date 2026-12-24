@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package acme.v1;
+
+import "google/protobuf/timestamp.proto";
+import public "common.proto";
+import weak "legacy.proto";
+
+option go_package = "example.com/acme/api/v1;apiv1";
+option (my_option) = {
+  foo: "bar"
+  count: 3
+};
+
+// Address is a postal address.
+message Address {
+  string street = 1;
+  string city = 2;
+}
+
+// User is an account.
+message User {
+  string id = 1;
+  string email = 2;
+  address.Address home = 3;
+  repeated string tags = 4;
+  map<string, int64> scores = 5;
+
+  // Profile holds nested data.
+  message Profile {
+    string bio = 1;
+    int32 age = 2;
+  }
+  Profile profile = 6;
+
+  oneof contact {
+    string phone = 7;
+    string fax = 8;
+  }
+
+  optional int32 legacy_score = 9;
+}
+
+// Status of a user.
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACTIVE = 1;
+  STATUS_BANNED = 2;
+}
+
+// UserService manages users.
+service UserService {
+  rpc GetUser(GetUserRequest) returns (User);
+  rpc StreamUsers(GetUserRequest) returns (stream User);
+  rpc WatchUser(stream GetUserRequest) returns (stream User) {
+    option (my_option) = true;
+  }
+}
+
+message GetUserRequest {
+  string id = 1;
+}

@@ -397,12 +397,13 @@ func defFromNode(fset *token.FileSet, src Source, doc *ast.CommentGroup, node as
 		StartLine: sp.Line,
 		EndLine:   ep.Line,
 		Source:    string(src.Code[sp.Offset:ep.Offset]),
+		Language:  "go",
 	}, true
 }
 
 // Markdown writes the -def result: one section per matched declaration with
-// the qualified name, its file:line range, and the verbatim source in a go
-// code block.
+// the qualified name, its file:line range, and the verbatim source in a
+// code block tagged with the declaration's language.
 func (r *DefResult) Markdown(w io.Writer) {
 	for _, d := range r.Found {
 		if d.Ignored {
@@ -410,7 +411,18 @@ func (r *DefResult) Markdown(w io.Writer) {
 		} else {
 			fmt.Fprintf(w, "## %s.%s — %s:%d-%d\n\n", d.Pkg, d.Name, d.File, d.StartLine, d.EndLine)
 		}
-		fmt.Fprintf(w, "```go\n%s\n```\n\n", strings.TrimRight(d.Source, "\n"))
+		fmt.Fprintf(w, "```%s\n%s\n```\n\n", defFence(d.Language), strings.TrimRight(d.Source, "\n"))
+	}
+}
+
+// defFence maps a declaration language to its Markdown code-fence tag.
+// Unknown or empty languages render a plain fence.
+func defFence(language string) string {
+	switch language {
+	case "go", "proto":
+		return language
+	default:
+		return ""
 	}
 }
 

@@ -179,6 +179,7 @@ func buildTree(root string, sources []Source, scanWarnings []Warning, opts Optio
 		Root:      root,
 		Generated: time.Now().UTC(),
 		Warnings:  scanWarnings,
+		Language:  "go",
 	}
 	byPkg := map[string][]Symbol{}
 	depsByPkg := map[string]map[string]bool{}

@@ -28,12 +28,14 @@
 //
 // Language selection is automatic by default: -lang auto detects the
 // language from the target directory, and an explicit -lang value skips
-// detection. Go is the supported language: AST extraction and symbol
-// resolution run over Go sources, and the navigation modes use gopls.
-// When the Go server (gopls) is missing, -impl/-refs/-warmup fall back to
-// a best-effort go/ast scan and print a "⚠ fallback" note on stderr; every
+// detection. Go and protobuf are supported: AST extraction and symbol
+// resolution run over Go sources, and the navigation modes use gopls
+// (Go only). Protobuf extraction covers messages, enums, services, and
+// rpc methods, but has no navigation or call resolution. When the Go
+// server (gopls) is missing, -impl/-refs/-warmup fall back to a
+// best-effort go/ast scan and print a "⚠ fallback" note on stderr; every
 // other language reports an install hint and exits 1. Every other mode is
-// pure go/ast and never spawns a process.
+// pure go/ast or hand-written parsing and never spawns a process.
 //
 // Output is organized by package: types (struct/interface with members) and
 // funcs/methods (full signatures), each with file:line, exported flag, build
@@ -53,6 +55,7 @@ import (
 	"github.com/matvievsky/symtree/internal/astfallback"
 	"github.com/matvievsky/symtree/internal/extractor"
 	"github.com/matvievsky/symtree/internal/lspclient"
+	"github.com/matvievsky/symtree/internal/protoextractor"
 	"github.com/matvievsky/symtree/internal/symtree"
 	"github.com/matvievsky/symtree/internal/version"
 )
@@ -81,7 +84,7 @@ Modifiers & Filters:
   -out string
         output format: md, json, yaml, mermaid (default "md")
   -lang string
-        target language(s): auto, go (default "auto")
+        target language(s): auto, go, proto (default "auto")
   -ignore string
         comma-separated ignore patterns merged with .symtreeignore ("none" disables all)
   -tests
@@ -131,6 +134,10 @@ func main() {
 		fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
 		os.Exit(1)
 	}
+	if err := extractor.Register(protoextractor.ProtoExtractor{}); err != nil {
+		fmt.Fprintf(os.Stderr, "symtree: %v\n", err)
+		os.Exit(1)
+	}
 
 	// The hand-written grouped help replaces the stdlib usage printer,
 	// and parsing switches to ContinueOnError so parse errors stay under
@@ -148,7 +155,7 @@ func main() {
 	callersFlag := flag.Bool("callers", false, "emit a reverse call index, callee -> callers")
 	callsFlag := flag.Bool("calls", false, "include resolved outgoing call edges per function")
 	outFlag := flag.String("out", "md", "output format: md, json, yaml, mermaid")
-	lang := flag.String("lang", "auto", "target language: auto, go")
+	lang := flag.String("lang", "auto", "target language: auto, go, proto")
 	ignoreFlag := flag.String("ignore", "", "comma-separated ignore patterns, merged with .symtreeignore rules")
 	testsFlag := flag.Bool("tests", false, "include test files")
 	warmupFlag := flag.Bool("warmup", false, "warm up the workspace index and exit")
@@ -316,6 +323,38 @@ func main() {
 				names = append(names, n)
 			}
 		}
+		if *lang == "proto" {
+			found, missing, warnings, derr := protoextractor.Defs(root, extractor.Options{
+				PkgFilter:      pkgFilter,
+				IgnorePatterns: ignorePatterns,
+				NoIgnore:       noIgnore,
+			}, names)
+			if derr != nil {
+				fmt.Fprintf(os.Stderr, "symtree: def: %v\n", derr)
+				os.Exit(1)
+			}
+			for _, w := range warnings {
+				fmt.Fprintf(os.Stderr, "symtree: parse %s: %v\n", w.File, w.Err)
+			}
+			// Reuse the Go DefResult rendering so md/json bytes stay
+			// in one shape; DefSpec aliases extractor.Definition.
+			defs := &symtree.DefResult{Found: found, Missing: missing, Warnings: warnings}
+			if *outFlag == "json" {
+				if err := defs.JSON(os.Stdout); err != nil {
+					fmt.Fprintf(os.Stderr, "symtree: json: %v\n", err)
+					os.Exit(1)
+				}
+			} else {
+				defs.Markdown(os.Stdout)
+			}
+			for _, m := range defs.Missing {
+				fmt.Fprintf(os.Stderr, "symtree: def: symbol %q not found\n", m)
+			}
+			if len(defs.Missing) > 0 {
+				os.Exit(1)
+			}
+			return
+		}
 		defs, derr := symtree.Defs(root, symtree.Options{
 			IncludeTests:   *testsFlag,
 			PkgFilter:      pkgFilter,
@@ -346,15 +385,25 @@ func main() {
 		return
 	}
 
-	tree, err := symtree.Extract(root, symtree.Options{
-		IncludeTests:   *testsFlag,
-		PkgFilter:      pkgFilter,
-		WithCalls:      *callsFlag || *outFlag == "mermaid" || *callersFlag,
-		IgnorePatterns: ignorePatterns,
-		NoIgnore:       noIgnore,
-	})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "symtree: abs: %v\n", err)
+	var tree *extractor.Tree
+	var terr error
+	if *lang == "proto" {
+		tree, terr = protoextractor.ExtractDir(root, extractor.Options{
+			PkgFilter:      pkgFilter,
+			IgnorePatterns: ignorePatterns,
+			NoIgnore:       noIgnore,
+		})
+	} else {
+		tree, terr = symtree.Extract(root, symtree.Options{
+			IncludeTests:   *testsFlag,
+			PkgFilter:      pkgFilter,
+			WithCalls:      *callsFlag || *outFlag == "mermaid" || *callersFlag,
+			IgnorePatterns: ignorePatterns,
+			NoIgnore:       noIgnore,
+		})
+	}
+	if terr != nil {
+		fmt.Fprintf(os.Stderr, "symtree: abs: %v\n", terr)
 		os.Exit(1)
 	}
 	for _, w := range tree.Warnings {

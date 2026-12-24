@@ -58,6 +58,9 @@ type Tree struct {
 	// IgnoredDirs is the number of directories skipped by ignore rules
 	// during the scan.
 	IgnoredDirs int
+	// Language is the extractor language ("go", "proto", ...). json:"-"
+	// keeps the Tree JSON contract unchanged.
+	Language string `json:"-"`
 }
 
 // Package is one scanned package directory.
@@ -106,4 +109,7 @@ type Definition struct {
 	// was found only in a file the primary scan cut with ignore rules.
 	// omitempty keeps JSON output byte-identical when false.
 	Ignored bool `json:"ignored,omitempty"`
+	// Language is the extractor language ("go", "proto", ...). json:"-"
+	// keeps the Definition JSON contract unchanged.
+	Language string `json:"-"`
 }

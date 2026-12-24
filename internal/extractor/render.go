@@ -53,7 +53,7 @@ func (t *Tree) Markdown(w io.Writer) {
 	}
 	fmt.Fprintf(&body, "---\n_total: %d symbols across %d packages_\n", total, len(t.Packages))
 	fmt.Fprintf(w, "# symtree — %s\n\n", t.Root)
-	fmt.Fprintf(w, "_generated %s · ~%s tokens · read-only go/ast inspection · _test.go excluded unless -tests_\n\n",
+	fmt.Fprintf(w, "_generated %s · ~%s tokens · read-only AST inspection_\n\n",
 		t.Generated.Format(time.RFC3339), formatTokens(body.Len()/4))
 	if hint := t.ignoredHint(); hint != "" {
 		fmt.Fprintf(w, "%s\n\n", hint)

@@ -172,6 +172,38 @@ func loadIgnoreFile(root string) ([]string, error) {
 	return strings.Split(text, "\n"), nil
 }
 
+// The ignore layer is shared across language backends: protoextractor (and
+// any future language) reuses these exported entry points instead of
+// duplicating the matcher. Pure additions — the unexported originals and
+// their semantics stay exactly as they were.
+
+// IgnoreMatcher is a compiled ignore-rule set. The zero value matches
+// nothing, so a scan without .symtreeignore or -ignore patterns behaves as
+// if no rules existed.
+type IgnoreMatcher = ignoreMatcher
+
+// NewIgnoreMatcher compiles raw pattern lines into an IgnoreMatcher. Blank
+// lines and "#" comments are dropped; see parseIgnoreRule for the supported
+// syntax. Lines are processed in order and the last matching rule wins.
+func NewIgnoreMatcher(patterns []string) IgnoreMatcher {
+	return newIgnoreMatcher(patterns)
+}
+
+// Ignored reports whether rel — a clean slash-separated path relative to
+// the scan root, with isDir marking directories — is cut by the rules.
+// Callers walking a tree should prune a subtree once a directory is
+// ignored (see ignored).
+func (m ignoreMatcher) Ignored(rel string, isDir bool) bool {
+	return m.ignored(rel, isDir)
+}
+
+// LoadIgnoreFile reads the .symtreeignore file at root. A missing file is
+// not an error; it simply contributes no patterns. A UTF-8 BOM is tolerated
+// so the first pattern still compiles.
+func LoadIgnoreFile(root string) ([]string, error) {
+	return loadIgnoreFile(root)
+}
+
 // SplitIgnoreList splits a comma-separated -ignore value into trimmed,
 // non-empty pattern entries.
 func SplitIgnoreList(value string) []string {

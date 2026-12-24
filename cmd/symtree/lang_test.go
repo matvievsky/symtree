@@ -59,6 +59,37 @@ func TestDetectLang(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name: "proto only",
+			setup: func(t *testing.T, root string) {
+				mustWrite(t, filepath.Join(root, "api", "user.proto"), "syntax = \"proto3\";\n")
+			},
+			want: "proto",
+		},
+		{
+			name: "buf.yaml present, no go.mod, proto present",
+			setup: func(t *testing.T, root string) {
+				mustWrite(t, filepath.Join(root, "buf.yaml"), "version: v1\n")
+				mustWrite(t, filepath.Join(root, "user.proto"), "syntax = \"proto3\";\n")
+			},
+			want: "proto",
+		},
+		{
+			name: "go.mod wins over proto",
+			setup: func(t *testing.T, root string) {
+				mustWrite(t, filepath.Join(root, "go.mod"), "module example.com/x\n")
+				mustWrite(t, filepath.Join(root, "user.proto"), "syntax = \"proto3\";\n")
+			},
+			want: "go",
+		},
+		{
+			name: "proto only in hidden and vendor dirs",
+			setup: func(t *testing.T, root string) {
+				mustWrite(t, filepath.Join(root, ".hidden", "a.proto"), "syntax = \"proto3\";\n")
+				mustWrite(t, filepath.Join(root, "vendor", "b.proto"), "syntax = \"proto3\";\n")
+			},
+			wantErr: true,
+		},
+		{
 			name:    "root does not exist",
 			setup:   func(t *testing.T, root string) {},
 			root:    filepath.Join(os.TempDir(), "symtree-detectlang-does-not-exist"),

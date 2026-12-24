@@ -314,6 +314,29 @@ func TestDefsRender(t *testing.T) {
 	}
 }
 
+func TestDefResultMarkdownFences(t *testing.T) {
+	cases := []struct {
+		language string
+		want     string
+	}{
+		{"go", "```go\nmessage User {}\n```\n"},
+		{"proto", "```proto\nmessage User {}\n```\n"},
+		{"", "```\nmessage User {}\n```\n"},
+		{"unknown", "```\nmessage User {}\n```\n"},
+	}
+	for _, tc := range cases {
+		res := &DefResult{Found: []DefSpec{{
+			Pkg: "p", Name: "User", File: "p/x", StartLine: 1, EndLine: 1,
+			Source: "message User {}", Language: tc.language,
+		}}}
+		var buf bytes.Buffer
+		res.Markdown(&buf)
+		if !strings.Contains(buf.String(), tc.want) {
+			t.Errorf("language %q: markdown = %q, want fence %q", tc.language, buf.String(), tc.want)
+		}
+	}
+}
+
 func TestDefsPreservesFormatting(t *testing.T) {
 	content := "package f\n\n// S is spaced out.\ntype S   struct {\n\tA   int // trailing\n\n\tB string\n}\n"
 	dir := t.TempDir()

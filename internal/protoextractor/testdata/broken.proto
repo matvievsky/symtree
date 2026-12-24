@@ -1,0 +1,6 @@
+syntax = "proto3";
+
+package broken;
+
+message Broken {
+  string id = 1;
