@@ -1,7 +1,7 @@
 ---
 name: symtree
 description: "Map a codebase: symbols, signatures, stubs, call edges."
-version: 0.4.0
+version: 0.5.0
 author: Alexey Matvievsky / matvievsky, Hermes Agent
 license: MIT
 platforms: [linux, macos]
