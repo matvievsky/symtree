@@ -1,19 +1,21 @@
 # AGENTS.md — working in the symtree repo
 
 Guidance for coding agents (and humans) working on this repository. symtree is a
-read-only codebase mapper: `go/ast` in, markdown / JSON / YAML / mermaid out. It
+read-only codebase mapper: AST extraction in, markdown / JSON / YAML / mermaid out. It
 never builds, runs, or modifies the code it analyzes. LSP navigation (`-impl`,
-`-refs`, `-warmup`) shells out to `gopls` as a read-only analyzer, falling back
-to `go/ast` for Go when it is missing; every other mode is pure `go/ast`.
+`-refs`, `-warmup`) shells out to the language server as a read-only analyzer, falling back
+to the AST extractor when it is missing; every other mode is AST-only.
 
-**Languages:** Go is the supported language — AST extraction, symbol
-resolution, and LSP navigation are implemented for Go only. The design is
-language-agnostic at the interface level, but no other language is
-implemented today.
+**Languages:** two extractors are implemented today — `go` (AST extraction,
+symbol resolution, and LSP navigation) and `proto` (extraction and `-def`
+only, no LSP navigation, no `-calls` resolution, `-tests` is a no-op). The
+language-server registry also carries specs for `java`, `js`, `kotlin`,
+`python`, and `ts`, but no extractors for them. The design is
+language-agnostic at the interface level.
 
 ## Explore first, read later
 
-**Hard rule:** never explore this repo with `find`, `ls -R`, or bulk `.go` file
+**Hard rule:** never explore this repo with `find`, `ls -R`, or bulk source-file
 reads. symtree maps this very repo — dogfood it:
 
 ```
@@ -36,11 +38,11 @@ slice runs past ~300 lines, narrow it with `-deps` rather than reading it whole.
 - Call graph diagram → `symtree -out mermaid .`
 - Read one declaration exactly → `symtree -def Symbol .` — instead of
   `cat`/`sed` on the file
-- What implements interface X → `symtree -impl X .` (gopls-backed, go/ast
+- What implements interface X → `symtree -impl X .` (language-server-backed, AST
   fallback) — instead of grepping for the type name
-- Where is X used → `symtree -refs X .` (gopls-backed, go/ast fallback) —
+- Where is X used → `symtree -refs X .` (language-server-backed, AST fallback) —
   instead of grep; includes interface-typed call sites
-- Warm the gopls index at session start → `symtree -warmup .`
+- Warm the language-server index at session start → `symtree -warmup .`
 - Find unfinished work → `symtree . | grep STUB`
 
 ## Develop
@@ -67,7 +69,7 @@ SKILL.md prose — no explanatory parentheses, no filler words; run
 ## Invariants — do not break
 
 - **Zero module dependencies.** Standard library only. No new third-party
-  imports; `go.mod` stays dependency-free. `gopls` is an external binary on
+  imports; `go.mod` stays dependency-free. The language server is an external binary on
   PATH, not a module dependency.
 - **Deterministic output.** Same tree in, byte-identical output out. Sort maps
   before rendering; never iterate a map in render order. Mermaid mode is tested
@@ -75,7 +77,7 @@ SKILL.md prose — no explanatory parentheses, no filler words; run
 - **Stable output contract.** The markdown / JSON formats are consumed by the
   Hermes skill and the eval tool. `TestMarkdownGolden` pins the markdown;
   update it deliberately and keep new formats additive.
-- **Read-only.** symtree inspects via `go/ast`; it must never build, run, write,
-  or modify the analyzed code. LSP modes spawn `gopls`, which only indexes and
+- **Read-only.** symtree inspects via the AST extractor; it must never build, run, write,
+  or modify the analyzed code. LSP modes spawn the language server, which only indexes and
   answers queries — still no building or running of the analyzed code.
 - **English** for code, comments, and CLI strings.

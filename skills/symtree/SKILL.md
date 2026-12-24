@@ -1,13 +1,13 @@
 ---
 name: symtree
-description: "Map a codebase: symbols, signatures, stubs, call edges, definitions, implementations, references. Go is the supported language."
+description: "Map a codebase: symbols, signatures, stubs, call edges."
 version: 0.4.0
 author: Alexey Matvievsky / matvievsky, Hermes Agent
 license: MIT
 platforms: [linux, macos]
 metadata:
   hermes:
-    tags: [Go, AST, codebase, symbols, call-graph, delegation]
+    tags: [AST, codebase, symbols, call-graph, delegation]
 ---
 
 # Symtree Skill
@@ -15,14 +15,13 @@ metadata:
 symtree builds a per-package tree of a codebase — types, funcs and methods
 with exact signatures — methods include their receiver — exported flags, build
 tags, `file:line` locations, stub markers, and optionally statically resolvable
-call edges — through read-only source inspection. Go is the supported language,
-analyzed through `go/ast`. It never builds, runs, or
+call edges — through read-only source inspection. It never builds, runs, or
 modifies the analyzed code, and the tool itself has zero module dependencies.
 
 **Hard rule — before any code-level reading:** never answer a question about what
-Go code DOES or CONTAINS — implementation depth, whether X is a stub, a
+code DOES or CONTAINS — implementation depth, whether X is a stub, a
 signature, the call graph, "is this wired up / really implemented" — with
-`grep`, `find`, `ls -R`, or bulk `.go` reads. That holds in ANY repo, including
+`grep`, `find`, `ls -R`, or bulk source-file reads. That holds in ANY repo, including
 one you believe you already know. Run `symtree` first; it is the exact, cheap
 first step. "I know this repo" from memory or summaries is precisely the stale
 state the tree exists to correct: after context compaction your code knowledge is
@@ -30,14 +29,15 @@ secondhand, and contracts/docs describe *intended*, not *actual*, behavior.
 Package existence is never evidence of implementation depth. Models reach for
 grep out of habit; resist it.
 
-**Rule domain.** The rule above applies to Go, the supported language.
-symtree builds its tree and resolves symbols over Go sources only; for any
-other language it produces no code analysis, so never promise a symtree answer
-for a code-reality question outside Go.
+**Rule domain.** The rule above applies to code in a language symtree has an
+extractor for. symtree builds its tree and resolves symbols over supported
+source only; for any other language it produces no code analysis, so never
+promise a symtree answer for a code-reality question outside the supported
+languages. The Languages section names them.
 
-**Scope guard — anti-over-trigger:** the rule targets Go symbol and
+**Scope guard — anti-over-trigger:** the rule targets symbol and
 code-structure questions. It does not fire for configuration, infrastructure, or
-non-Go files, and it does not require re-running symtree when the exact file or
+non-code files, and it does not require re-running symtree when the exact file or
 slice is already readable in the current, uncompacted context window — use what
 is already in front of you. The trigger is a code-reality question you cannot
 answer from what is already in context.
@@ -59,17 +59,15 @@ answer from what is already in context.
 - After context compaction: recover "what is written vs missing" from a cached
   tree instead of re-reading the repo.
 - Don't use for: LOC/language statistics — use a codebase-inspection tool;
-  non-Go code — no AST extractor yet, see the Languages section; or dynamic
+  languages without an extractor — see the Languages section; or dynamic
   behavior such as reflection, plugins, and generated code paths.
 
 ## Prerequisites
 
-- Go toolchain — only `go build` needs it; symtree has no module dependencies.
-- A checkout of the symtree repo.
-- `gopls` — used by `-impl`, `-refs`, `-warmup`:
-  `go install golang.org/x/tools/gopls@latest`. When it is missing, those
-  modes fall back to a best-effort `go/ast` scan for Go. Every other mode is
-  pure `go/ast` and spawns no subprocesses.
+- A symtree binary — see Install.
+- A language server on PATH — only for `-impl`, `-refs`, `-warmup`, and
+  optional. Without one those modes degrade to an AST fallback. Every other
+  mode is AST-only and spawns no subprocesses.
 
 ## Install
 
@@ -92,8 +90,8 @@ answer from what is already in context.
 
 ## How to Run
 
-**Session start:** run `symtree -warmup .` once to warm the shared gopls
-daemon, so the first `-impl`/`-refs` query hits a warm index instead of
+**Session start:** run `symtree -warmup .` once to warm the shared
+language-server daemon, so the first `-impl`/`-refs` query hits a warm index instead of
 paying cold-start cost.
 
 ```
@@ -110,9 +108,9 @@ Flags:
   funcs, methods, types — with doc comments. Name forms: `Tree`,
   `callRecorder.edge`, `(*callRecorder).edge`, `internal/symtree.Tree`.
   Missing symbol → stderr + exit 1. `-out json` supported.
-- `-impl <symbol>` — list implementations of an interface. gopls-backed with
-  a best-effort `go/ast` fallback when gopls is missing.
-- `-refs <symbol>` — list every reference to a symbol — gopls-backed with the
+- `-impl <symbol>` — list implementations of an interface. Language-server-backed with
+  a best-effort AST fallback when no language server is available.
+- `-refs <symbol>` — list every reference to a symbol — language-server-backed with the
   same fallback — including interface-dispatch call sites.
 - `-callers` — emit a reverse call index, callee → sorted unique callers;
   implies `-calls`; the "what breaks if I change this" view. Markdown only.
@@ -134,7 +132,7 @@ Flags:
   per-root `.symtreeignore` file feeds the same matcher; its syntax is a
   gitignore-syntax subset: name patterns, `!` re-includes, trailing `/` for
   dir-only rules, `#` comments.
-- `-tests` — include `_test.go` files, excluded by default.
+- `-tests` — include test files, excluded by default.
 - `-warmup` — warm the LSP workspace index for the target language and exit.
 - `-lsp-direct` — run the language server directly without the shared daemon,
   for strict sandboxes; combine with `-impl`/`-refs`/`-warmup`.
@@ -150,23 +148,28 @@ navigation mode.
 ## Languages
 
 `-lang <name>` selects the language of the analyzed code; default `auto`
-detects the language from the target directory — a `go.mod` marks the module,
-otherwise the scan looks for `.go` sources — and an explicit value skips
-detection. It is the single language gate for both analysis paths: extraction
-modes check the extractor registry, LSP navigation modes check the
+detects the language from the target directory — a `go.mod` marks Go, else any
+`.proto` file marks Proto, else `.go` sources mark Go — and an explicit value
+skips detection. It is the single language gate for both analysis paths:
+extraction modes check the extractor registry, LSP navigation modes check the
 language-server registry. An unknown language exits 1 and lists the available
 names.
 
-- **go — full support.** AST extraction for every extraction mode, LSP
-  navigation through gopls, and the go/ast fallback below. Go is the
-  supported language.
-- **Fallback:** when `gopls` is missing from PATH, `-impl`/`-refs`/`-warmup`
-  degrade to a best-effort go/ast scan and print a `⚠ fallback` note on
+- **go — full support.** Extraction for every extraction mode, LSP navigation
+  through its language server, and the AST fallback below.
+- **proto — extraction and `-def` only.** Hand-written parser; no LSP
+  navigation, no `-calls` resolution, `-tests` is a no-op, and
+  `-impl`/`-refs`/`-warmup` are unsupported.
+- **Fallback:** when no language server is on PATH, `-impl`/`-refs`/`-warmup`
+  degrade to a best-effort AST scan and print a `⚠ fallback` note on
   stderr and exit 0.
+- **Registry without extractors:** language-server specs also exist for
+  `java`, `js`, `kotlin`, `python`, and `ts`, but no extractors for them, so
+  only Go has LSP navigation today.
 - **Extensibility:** the design is language-agnostic by construction — two
   unified interfaces keep adding a language small: implement
   `extractor.Extractor` and `Register` it for AST extraction, or add an
-  `lspclient.ServerSpec` entry for navigation. Only Go is implemented today.
+  `lspclient.ServerSpec` entry for navigation.
 
 ## Task → Command
 
@@ -183,7 +186,7 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 - Read one declaration exactly → `symtree -def Symbol .` — INSTEAD OF
   `cat`/`sed` on the file; returns only the declaration with doc comments
 - What implements interface X → `symtree -impl X .` — INSTEAD OF grepping
-  for the type name; gopls resolves embedding and interface dispatch
+  for the type name; the language server resolves embedding and interface dispatch
 - Where is X used → `symtree -refs X .` — INSTEAD OF grep; includes
   interface-typed call sites grep cannot see
 - Warm the daemon before a navigation burst → `symtree -warmup .`
@@ -200,7 +203,7 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
   type block from the func block inside a section.
 - Symbol line: `SIGNATURE @ file:line · exported` — no backticks; `file:line`
   is package-relative — relative to the package dir. Method signatures include
-  the receiver: `func (s *Store) Flush() error`. Struct/interface members nest
+  the receiver, e.g. `Flush() error` on `Store`. Struct/interface members nest
   two spaces under the symbol: `  - name type`.
 - Call edges appear under the symbol as a two-space-indented line
   `  - calls: edge, edge` when `-calls` is on and edges exist.
@@ -216,16 +219,16 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 ## Call Graph — v1 limits
 
 - Resolved: same-package func calls; cross-package calls mapped through the
-  root `go.mod`; method calls whose receiver type is inferable — the method's
+  module manifest; method calls whose receiver type is inferable — the method's
   own receiver, a `var` declaration, a composite-literal assignment, or a
   parameter of concrete type.
 - Skipped — no edge, by design: builtins, closures, interface-typed
   receivers, external packages, chained selectors, struct-field selectors.
   Absence of an edge does NOT mean the call does not exist.
-- Interface dispatch is invisible: go/ast without go/types cannot tell which
+- Interface dispatch is invisible: the AST-only extractor cannot tell which
   concrete type backs an interface value. Before trusting a missing edge in a
   refactor, recover implementations with `symtree -impl <Interface> .` —
-  gopls-backed with a go/ast fallback — instead of grep.
+  language-server-backed with an AST fallback — instead of grep.
 - `-deps` and `-calls` combine: resolution covers every package of the module;
   the filter only narrows the rendered output.
 - Reverse lookup: `-callers` emits a dedicated callee → callers index; on a
@@ -235,7 +238,7 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 
 1. Package paths in the tree are relative directories, e.g. `internal/client`,
    not import paths. Fine for wiring; note it when import paths matter.
-2. `_test.go` files are excluded by default — add `-tests` when test
+2. Test files are excluded by default — add `-tests` when test
    helpers matter.
 3. Stub detection is heuristic. Error-literal markers match by PREFIX,
    case-insensitive and trimmed: a string containing "todo" mid-text is NOT a
@@ -257,5 +260,4 @@ Ready recipes per intent — reach for these instead of re-deriving flags:
 - `symtree -calls` on a known module shows the expected edges, e.g. a cmd
   package calling an internal package's exported funcs.
 - The same run without `-calls` contains zero `calls:` lines.
-- Spot-check one symbol: its signature matches `go doc` output for that
-  package.
+- Spot-check one symbol: its signature matches the declaration in the source file.

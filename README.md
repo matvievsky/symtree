@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A read-only symbol/interface tree extractor for codebases — language-agnostic
-by design, with Go as the supported language today.
+by design.
 
 `symtree` lists every type, struct, interface, function, and method in a
 tree with its full signature (methods include their receiver), `file:line`,
@@ -72,10 +72,25 @@ sha256sum -c SHA256SUMS.txt 2>/dev/null || shasum -a 256 -c SHA256SUMS.txt
 
 Available targets: `linux/amd64`, `linux/arm64`, `darwin/amd64`,
 `darwin/arm64`, `windows/amd64` (`.exe`). The basic AST modes (`tree`,
-`-def`, `-calls`, `-out mermaid`, …) need nothing else installed — neither Go
-nor gopls; the LSP modes (`-impl`, `-refs`, `-warmup`) use `gopls` when it is
-on PATH, and `-impl`/`-refs` fall back to a best-effort `go/ast` scan when it
-is not.
+`-def`, `-calls`, `-out mermaid`, …) need nothing else installed — no
+language server required; the LSP modes (`-impl`, `-refs`, `-warmup`) use a
+language server when one is on PATH, and `-impl`/`-refs` fall back to a
+best-effort AST scan when one is not.
+
+## Language support
+
+The design is language-agnostic: AST extraction sits behind the `extractor`
+contract, and LSP navigation behind the language-server registry. Two
+extractors are implemented today: `go` and `proto`. Go has full support —
+extraction plus LSP navigation through its language server (gopls), with an
+AST fallback when the server is missing. Proto supports extraction and `-def`
+only, via a hand-written parser: no language-server navigation, no `-calls`
+resolution, `-tests` is a no-op, and `-impl`/`-refs`/`-warmup` are
+unsupported. The language-server registry also carries specs for `java`, `js`,
+`kotlin`, `python`, and `ts`, but no extractors for them — navigation is
+implemented for Go only. Adding a language means implementing the extractor
+interface and registering it, and/or adding a language-server spec. See the
+skill's Languages section for the full contract.
 
 ## Usage
 
@@ -101,7 +116,7 @@ Modifiers & Filters:
   -out string
         output format: md, json, yaml, mermaid (default "md")
   -lang string
-        target language(s): auto, go (default "auto")
+        target language(s): auto, go, proto (default "auto")
   -ignore string
         comma-separated ignore patterns merged with .symtreeignore ("none" disables all)
   -tests
@@ -117,13 +132,10 @@ System:
 ```
 
 Language selection is automatic — the `-lang` default `auto` detects the
-language from the target directory; `go` is the only explicit target today.
-The design is language-agnostic by construction — extraction checks the
-`extractor` registry, LSP navigation the language-server registry, which
-already carries specs for java, kotlin, python, ts, and js (no AST
-extractor yet, so they are not part of the supported surface). See the
-skill's Languages section for the extensibility contract. `-out` defaults
-to `md`.
+language from the target directory, across `go` and `proto`. The design is
+language-agnostic by construction — extraction checks the `extractor`
+registry, LSP navigation the language-server registry; see Language support
+above for what is implemented today. `-out` defaults to `md`.
 
 ### Output formats
 
@@ -135,11 +147,10 @@ Which `-out` formats apply depends on the view:
 | `-def`, `-impl`, `-refs` | `md`, `json` |
 | `-callers`, `-deps` package summary | `md` |
 
-The LSP modes (`-impl`, `-refs`, `-warmup`) query a local
-[gopls](https://github.com/golang/tools/tree/master/gopls) over JSON-RPC
-2.0 (stdio); `-impl` and `-refs` fall back to a best-effort `go/ast` scan
-when gopls is unavailable. Every other mode is pure `go/ast` and never
-spawns a subprocess.
+The LSP modes (`-impl`, `-refs`, `-warmup`) query a local language server
+over JSON-RPC 2.0 (stdio); `-impl` and `-refs` fall back to a best-effort
+AST scan when no language server is available. Every other mode is AST-only
+and never spawns a subprocess.
 
 Examples:
 
@@ -164,7 +175,7 @@ file (one pattern per line) and comma-separated `-ignore` patterns feed
 one matcher, and the last matching rule wins — so a `!` re-include must
 come after the rule it re-includes. The supported gitignore-syntax
 subset: patterns without `/` match a file or directory name at any depth
-(`*.pb.go`, `mocks`); patterns with `/` (or a trailing `/`) match the
+(`*.min.js`, `mocks`); patterns with `/` (or a trailing `/`) match the
 slash-separated path relative to the scan root (`gen/`,
 `internal/mocks/**`); a trailing `/` restricts a rule to directories;
 `**` spans zero or more path segments; `*` and `?` match within one
@@ -182,7 +193,7 @@ generated code into `.symtreeignore` to keep the map focused.
 ```markdown
 # symtree — ./bench/testdata/fixture
 
-_generated … · ~6.4k tokens · read-only go/ast inspection · _test.go excluded unless -tests_
+_generated … · ~6.4k tokens · read-only AST inspection_
 
 ## store (8)
 - interface Store @ store.go:11 · exported
@@ -225,7 +236,7 @@ deduplicated per symbol):
 Same-package package-level funcs render bare (`helperFormat`), same-package
 method calls with an inferable receiver keep `Type.Method` (`Job.trim`),
 and cross-package funcs keep the full `pkg.Func` (`alpha.Normalize`),
-mapped through the root `go.mod`. Builtins, closures, interface-typed
+mapped through the root module manifest. Builtins, closures, interface-typed
 receivers, external packages, and chained/field selectors are skipped by
 design — absence of an edge does not mean the call does not exist.
 `-deps` and `-calls` combine: resolution covers the whole module, the filter
@@ -275,29 +286,24 @@ With `-out json` the same data is emitted as a list of objects carrying
 
 ## LSP navigation: `-impl`, `-refs`, `-warmup`
 
-Interface dispatch is invisible to pure `go/ast`: the tree cannot tell which
-concrete type backs an interface value. The LSP modes close that gap by
-querying a local [gopls](https://github.com/golang/tools/tree/master/gopls)
-over JSON-RPC 2.0 (stdio) through `internal/lspclient` — still zero module
-dependencies, standard library only.
+Interface dispatch is invisible to the AST extractor alone: the tree cannot
+tell which concrete type backs an interface value. The LSP modes close that
+gap by querying a local language server over JSON-RPC 2.0 (stdio) through
+`internal/lspclient` — still zero module dependencies, standard library only.
 
-**gopls is used by `-impl`, `-refs`, and `-warmup` only.** Every other mode
-(`-def`, `-deps`, `-calls`, `-callers`, `-out`, plain tree) runs on `go/ast`
-alone and never spawns a subprocess. When gopls is missing, `-impl` and
-`-refs` fall back to a best-effort `go/ast` scan and report the fallback on
-stderr.
+**The language server is used by `-impl`, `-refs`, and `-warmup` only.**
+Every other mode (`-def`, `-deps`, `-calls`, `-callers`, `-out`, plain tree)
+runs on the AST extractor alone and never spawns a subprocess. When no
+language server is available, `-impl` and `-refs` fall back to a best-effort
+AST scan and report the fallback on stderr.
 
-Install gopls once if you want the LSP-backed modes to run against the real
-index:
+Install a language server once if you want the LSP-backed modes to run
+against the real index (see Language support for the current implementation).
 
-```sh
-go install golang.org/x/tools/gopls@latest
-```
-
-By default the modes talk to a shared background daemon (`gopls
--remote=auto serve`), so the workspace index stays warm between CLI calls.
-`-lsp-direct` runs `gopls serve` without the daemon — for strict sandboxes
-where background processes or Unix sockets are not allowed.
+By default the modes talk to a shared background daemon, so the workspace
+index stays warm between CLI calls. `-lsp-direct` runs the server directly
+without the daemon — for strict sandboxes where background processes or Unix
+sockets are not allowed.
 
 ### `-impl` — who implements this interface
 
@@ -354,34 +360,54 @@ How a package flows through symtree, shown on the benchmark fixture's
 `store` package (`interface Store` with one implementation, `MemStore`):
 
 ```mermaid
-flowchart TD
-    subgraph PKG["Example package: store"]
-        STORE["interface Store — store/store.go:11"]
-        MEM["type MemStore struct — store/store.go:20"]
+flowchart LR
+    classDef input fill:#f0f9ff,stroke:#0284c7,stroke-width:1.5px,color:#0c4a6e
+    classDef core fill:#e0f7fa,stroke:#00ADD8,stroke-width:2px,color:#004d61
+    classDef ext fill:#fff7ed,stroke:#ea580c,stroke-width:1.5px,stroke-dasharray: 4 2,color:#7c2d12
+    classDef output fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#0f172a
+    classDef agent fill:#cffafe,stroke:#007d9c,stroke-width:2px,color:#003644
+
+    subgraph IN["1. Codebase & Filter"]
+        SRC["Source files"]:::input
+        IGN[".symtreeignore<br/>-ignore / -lang"]:::input
     end
 
-    PKG --> SYM["symtree"]
-
-    subgraph AST["AST engine — go/ast, no subprocesses"]
-        TREE["symbol tree: signatures, file:line, stubs, call edges"]
+    subgraph CORE["2. Symtree Core (in-process, zero-deps)"]
+        EXT["Extractor Registry"]:::core
+        LSP["LSP Bridge (stdio (if installed), JSON-RPC)<br/>+ AST fallback"]:::core
     end
 
-    subgraph LSP["LSP engine — gopls via internal/lspclient, JSON-RPC over stdio"]
-        IMPL["-impl: implementations of Store -> MemStore"]
-        REFS["-refs: every use site of Store.Get"]
-        WARM["-warmup: pre-warm the gopls daemon"]
+    SRV(["External LSP Servers"]):::ext
+
+    subgraph OUT["3. Agent Context"]
+        MAP["Map & Graphs<br/>tree · -deps · -calls · -out mermaid"]:::output
+        DEF["Exact Source<br/>-def (incl. ignored)"]:::output
+        NAV["Semantic Nav<br/>-impl · -refs · -warmup"]:::output
     end
 
-    SYM --> AST
-    SYM --> LSP
+    AGT(["LLM Agent / Harness"]):::agent
 
-    TREE --> DEF["-def: exact declaration source"]
-    TREE --> GRAPHS["-deps / -calls / -callers / -out"]
+    SRC --> EXT
+    IGN -.-> EXT
+    EXT --> MAP
+    EXT --> DEF
+    EXT -.->|"symbol coords"| LSP
+    LSP <-.-> SRV
+    LSP --> NAV
+
+    MAP --> AGT
+    DEF --> AGT
+    NAV --> AGT
+    AGT ==>|"write / edit · tune ignore & re-scan"| IN
+
+    style IN fill:#f8fafc,stroke:#bae6fd,stroke-width:1px,color:#0369a1
+    style CORE fill:#ecfeff,stroke:#00ADD8,stroke-width:2px,color:#00607a
+    style OUT fill:#f8fafc,stroke:#cbd5e1,stroke-width:1px,color:#334155
 ```
 
-The agent gets from each engine: precise declaration source and a call graph
-from the AST side; concrete implementations and reference sites (including
-interface dispatch) from the LSP side.
+The agent gets from each path: precise declaration source and a call graph
+from the AST extractor; concrete implementations and reference sites
+(including interface dispatch) from the language server.
 
 ## Version
 
@@ -431,18 +457,19 @@ ln -s "$PWD/skills/symtree" ~/.hermes/skills/symtree
 
 ## Benchmarks
 
-All benchmark numbers below were measured on an Apple M4 Max with the Go
-toolchain on this machine. Reproduce with `make bench` (full suite) or
+All benchmark numbers below were measured on an Apple M4 Max on this
+machine. Reproduce with `make bench` (full suite) or
 `make bench-fast` (quick subset). The fixture is a deterministic generated
 codebase checked in under `bench/testdata/fixture` (regenerate with
 `make fixture`; output is byte-identical every run).
 
 ### Fixture codebase (checked in, deterministic)
 
-Fixture: 57 Go files, 2,170 lines, 47,657 bytes, 275 symbols across 19
-packages, including stubs, build tags, assembly-backed declarations, and
-decoy directories (`vendor/`, `node_modules/`, `.hidden/`, `_private/`,
-`testdata/`) that must be skipped.
+Fixture: a reference corpus of 57 source files (Go), 2,170 lines,
+47,657 bytes, 275 symbols across 19 packages, including stubs, build tags,
+assembly-backed declarations, and decoy directories (`vendor/`,
+`node_modules/`, `.hidden/`, `_private/`, `testdata/`) that must be
+skipped.
 
 | Benchmark | Result |
 |---|---|
@@ -456,11 +483,11 @@ volume), so 1.6x is a floor, not a typical result — see below.
 
 ### Real-world example
 
-Measured read-only against a real ~89k-line Go codebase:
+Measured read-only against a real ~89k-line codebase:
 
 | Metric | Value |
 |---|---|
-| Raw Go source (non-test, symtree skip rules applied) | 2,951,501 bytes (392 files) |
+| Raw source (non-test, symtree skip rules applied) | 2,951,501 bytes (392 files) |
 | symtree markdown output | 527,794 bytes |
 | Compression | **5.6x smaller** |
 | Symbols reported | 4,350 across 49 packages |
@@ -480,7 +507,7 @@ decoy directories are never reported.
 Point the benchmarks at any tree instead of the fixture:
 
 ```sh
-SYMTREE_BENCH_DIR=/path/to/large/go/tree make bench
+SYMTREE_BENCH_DIR=/path/to/large/source/tree make bench
 ```
 
 ## LLM context evaluation (optional)
@@ -537,7 +564,7 @@ A commit or push that regresses the benchmarks fails the hook.
 cmd/symtree/       CLI entry point (stdlib flag only)
 cmd/symtree-eval/  optional LLM evaluation tool (separate binary)
 internal/symtree/  extraction + rendering library, with unit tests
-internal/lspclient/ gopls JSON-RPC client for -impl / -refs / -warmup
+internal/lspclient/ language-server JSON-RPC client for -impl / -refs / -warmup
 internal/version/  build-time version stamp (ldflags)
 bench/             benchmarks, fixture generator, checked-in fixture
 eval/testdata/     dedicated eval corpus (call-graph scenarios)
