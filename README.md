@@ -466,31 +466,31 @@ codebase checked in under `bench/testdata/fixture` (regenerate with
 ### Fixture codebase (checked in, deterministic)
 
 Fixture: a reference corpus of 57 source files (Go), 2,170 lines,
-47,657 bytes, 275 symbols across 19 packages, including stubs, build tags,
+47,654 bytes, 275 symbols across 19 packages, including stubs, build tags,
 assembly-backed declarations, and decoy directories (`vendor/`,
 `node_modules/`, `.hidden/`, `_private/`, `testdata/`) that must be
 skipped.
 
 | Benchmark | Result |
 |---|---|
-| Extraction throughput | 986,522 lines/sec · 25,378 files/sec · 21.7 MB/s |
-| Memory per extraction | 1,534,072 B/op · 28,472 allocs/op |
-| Output compression | 1.6x smaller than raw source (47,657 → 29,381 bytes) |
+| Extraction throughput | 888,142 lines/sec · 22,847 files/sec · 19.6 MB/s |
+| Memory per extraction | 1,583,565 B/op · 28,881 allocs/op |
+| Output compression | 1.8x smaller than raw source (47,100 → 25,812 bytes) |
 | Symbol coverage | 100.00% (275/275 manifest symbols found) |
 
 The fixture is deliberately declaration-dense (little comment or body
-volume), so 1.6x is a floor, not a typical result — see below.
+volume), so 1.8x is a floor, not a typical result — see below.
 
 ### Real-world example
 
-Measured read-only against a real ~89k-line codebase:
+Measured read-only against a real ~93k-line codebase:
 
 | Metric | Value |
 |---|---|
-| Raw source (non-test, symtree skip rules applied) | 2,951,501 bytes (392 files) |
-| symtree markdown output | 527,794 bytes |
-| Compression | **5.6x smaller** |
-| Symbols reported | 4,350 across 49 packages |
+| Raw source (non-test, symtree skip rules applied) | 3,057,892 bytes (402 files) |
+| symtree markdown output | 424,872 bytes |
+| Compression | **7.2x smaller** |
+| Symbols reported | 4,489 across 49 packages |
 
 Real code carries comments, bodies, and imports — exactly what symtree
 compresses away — so the ratio is much higher than on the fixture.

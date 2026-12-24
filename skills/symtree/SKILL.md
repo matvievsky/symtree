@@ -1,13 +1,13 @@
 ---
 name: symtree
 description: "Map a codebase: symbols, signatures, stubs, call edges."
-version: 0.5.0
+version: 0.5.1
 author: Alexey Matvievsky / matvievsky, Hermes Agent
 license: MIT
 platforms: [linux, macos]
 metadata:
   hermes:
-    tags: [AST, codebase, symbols, call-graph, delegation]
+    tags: [AST, codebase, symbols, call-graph, delegation, go, proto, protobuf]
 ---
 
 # Symtree Skill
